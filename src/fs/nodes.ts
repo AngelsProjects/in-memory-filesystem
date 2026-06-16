@@ -24,6 +24,7 @@
  */
 
 import type { Clock } from './clock.js';
+import { NameCollisionError, NotFoundError } from './errors.js';
 
 /** Has a name and a parent directory (root's parent is `null`). */
 export interface Named {
@@ -103,6 +104,8 @@ export abstract class FileSystemNode implements Named, Timestamped {
  * Implements {@link Readable} and {@link Writable}; never {@link Traversable}.
  */
 export class FileNode extends FileSystemNode implements Readable, Writable {
+  private content: string;
+
   /**
    * @param name    File name.
    * @param parent  Owning directory.
@@ -113,30 +116,31 @@ export class FileNode extends FileSystemNode implements Readable, Writable {
     name: string,
     parent: DirectoryNode | null,
     clock: Clock,
-    _content = '',
+    content = '',
   ) {
     super(name, parent, clock);
-    throw new Error('not implemented');
+    this.content = content;
   }
 
   /** @inheritDoc */
   public override isDirectory(): this is DirectoryNode {
-    throw new Error('not implemented');
+    return false;
   }
 
   /** @inheritDoc */
   public override isFile(): this is FileNode {
-    throw new Error('not implemented');
+    return true;
   }
 
   /** @inheritDoc */
   public read(): string {
-    throw new Error('not implemented');
+    return this.content;
   }
 
   /** @inheritDoc */
-  public write(_content: string): void {
-    throw new Error('not implemented');
+  public write(content: string): void {
+    this.content = content;
+    this.updatedAt = this.clock.now();
   }
 }
 
@@ -144,10 +148,19 @@ export class FileNode extends FileSystemNode implements Readable, Writable {
  * A directory: a branch node mapping child names to nodes.
  *
  * Implements {@link Traversable}; never {@link Readable}/{@link Writable}.
- * Children are stored in a `Map` for O(1) average lookup/insert/delete while
- * preserving insertion order for deterministic `ls`.
+ *
+ * Children are stored in a `Map<string, FileSystemNode>` rather than a plain
+ * object `{}` for two reasons:
+ *   1. O(1) average lookup/insert/delete with preserved insertion order.
+ *   2. **Prototype-pollution safety**: a plain object inherits keys like
+ *      `__proto__`, `constructor`, and `toString` from `Object.prototype`, so
+ *      a caller creating a directory named `"__proto__"` could corrupt the
+ *      prototype chain. `Map` has no such inheritance — any string is a safe key.
  */
 export class DirectoryNode extends FileSystemNode implements Traversable {
+  // Map<name, child> — O(1) average for all child operations.
+  private readonly children: Map<string, FileSystemNode> = new Map();
+
   /**
    * @param name   Directory name (`'/'` for root).
    * @param parent Owning directory, or `null` for root.
@@ -155,45 +168,55 @@ export class DirectoryNode extends FileSystemNode implements Traversable {
    */
   public constructor(name: string, parent: DirectoryNode | null, clock: Clock) {
     super(name, parent, clock);
-    throw new Error('not implemented');
   }
 
   /** @inheritDoc */
   public override isDirectory(): this is DirectoryNode {
-    throw new Error('not implemented');
+    return true;
   }
 
   /** @inheritDoc */
   public override isFile(): this is FileNode {
-    throw new Error('not implemented');
+    return false;
   }
 
-  /** @inheritDoc */
-  public getChild(_name: string): FileSystemNode | undefined {
-    throw new Error('not implemented');
+  /** O(1) average. @inheritDoc */
+  public getChild(name: string): FileSystemNode | undefined {
+    return this.children.get(name);
   }
 
-  /** @inheritDoc */
+  /** O(k) — materialises child names in Map insertion order. @inheritDoc */
   public childNames(): string[] {
-    throw new Error('not implemented');
+    return [...this.children.keys()];
   }
 
   /**
    * Insert a child, re-parenting it under this directory.
+   * O(1) average.
    * @param node The node to add.
    * @throws {NameCollisionError} If a child with the same name already exists.
    */
-  public addChild(_node: FileSystemNode): void {
-    throw new Error('not implemented');
+  public addChild(node: FileSystemNode): void {
+    if (this.children.has(node.name)) {
+      throw new NameCollisionError(node.name);
+    }
+    this.children.set(node.name, node);
+    node.parent = this;
   }
 
   /**
    * Remove a direct child by name.
+   * O(1) average.
    * @param name The child's name.
    * @returns The removed node.
    * @throws {NotFoundError} If no such child exists.
    */
-  public removeChild(_name: string): FileSystemNode {
-    throw new Error('not implemented');
+  public removeChild(name: string): FileSystemNode {
+    const child = this.children.get(name);
+    if (child === undefined) {
+      throw new NotFoundError(name);
+    }
+    this.children.delete(name);
+    return child;
   }
 }
