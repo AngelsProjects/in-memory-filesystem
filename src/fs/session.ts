@@ -29,9 +29,6 @@ export class Session {
    */
   public constructor(private readonly fs: FileSystem) {
     this.cwd = fs.root;
-    void this.fs;
-    void this.cwd;
-    throw new Error('not implemented');
   }
 
   /**
@@ -46,8 +43,8 @@ export class Session {
    * @throws {NotFoundError}      If `target` names a missing entry.
    * @throws {NotADirectoryError} If `target` names a file.
    */
-  public cd(_target: string): void {
-    throw new Error('not implemented');
+  public cd(target: string): void {
+    this.cwd = this.fs.resolveDirectory(this.cwd, target);
   }
 
   /**
@@ -58,7 +55,7 @@ export class Session {
    * @returns `/` at root, else `/a/b/c` (no trailing slash).
    */
   public pwd(): string {
-    throw new Error('not implemented');
+    return this.fs.pathOf(this.cwd);
   }
 
   /**
@@ -69,7 +66,7 @@ export class Session {
    * @returns Child names in insertion order; `[]` when empty. Never throws.
    */
   public ls(): string[] {
-    throw new Error('not implemented');
+    return this.fs.list(this.cwd);
   }
 
   /**
@@ -81,8 +78,8 @@ export class Session {
    * @throws {InvalidPathError}   If `name` is empty, contains `/`, or is `.`/`..`.
    * @throws {NameCollisionError} If a child of that name already exists.
    */
-  public mkdir(_name: string): void {
-    throw new Error('not implemented');
+  public mkdir(name: string): void {
+    this.fs.makeDirectory(this.cwd, name);
   }
 
   /**
@@ -95,8 +92,8 @@ export class Session {
    * @throws {NotADirectoryError} If the child is a file.
    * @throws {RemoveRootError}    If `name` resolves to the root.
    */
-  public rmdir(_name: string): void {
-    throw new Error('not implemented');
+  public rmdir(name: string): void {
+    this.fs.removeDirectory(this.cwd, name);
   }
 
   /**
@@ -108,8 +105,8 @@ export class Session {
    * @throws {InvalidPathError}   If `name` is empty, contains `/`, or is `.`/`..`.
    * @throws {NameCollisionError} If a child of that name already exists.
    */
-  public touch(_name: string): void {
-    throw new Error('not implemented');
+  public touch(name: string): void {
+    this.fs.createFile(this.cwd, name);
   }
 
   /**
@@ -122,8 +119,8 @@ export class Session {
    * @throws {NotFoundError}     If no such child exists.
    * @throws {IsADirectoryError} If the child is a directory.
    */
-  public write(_name: string, _content: string): void {
-    throw new Error('not implemented');
+  public write(name: string, content: string): void {
+    this.fs.writeFile(this.cwd, name, content);
   }
 
   /**
@@ -136,8 +133,8 @@ export class Session {
    * @throws {NotFoundError}     If no such child exists.
    * @throws {IsADirectoryError} If the child is a directory.
    */
-  public read(_name: string): string {
-    throw new Error('not implemented');
+  public read(name: string): string {
+    return this.fs.readFile(this.cwd, name);
   }
 
   /**
@@ -152,8 +149,8 @@ export class Session {
    * @throws {InvalidPathError}   If `destination` is empty, contains `/`, or is `.`/`..`.
    * @throws {NameCollisionError} If `destination` already exists.
    */
-  public mv(_source: string, _destination: string): void {
-    throw new Error('not implemented');
+  public mv(source: string, destination: string): void {
+    this.fs.move(this.cwd, source, destination);
   }
 
   /**
@@ -165,7 +162,7 @@ export class Session {
    * @param name Exact name to match.
    * @returns Absolute paths of all matches; `[]` if none.
    */
-  public find(_name: string): string[] {
-    throw new Error('not implemented');
+  public find(name: string): string[] {
+    return this.fs.find(this.cwd, name);
   }
 }
