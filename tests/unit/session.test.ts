@@ -301,6 +301,81 @@ describe('find', () => {
   });
 });
 
+describe('mv — hardening', () => {
+  it('source file still in tree after NameCollisionError (no data loss)', () => {
+    const s = newSession();
+    s.touch('a.txt');
+    s.touch('b.txt');
+    expect(() => s.mv('a.txt', 'b.txt')).toThrow(NameCollisionError);
+    // Both files must still exist — collision guard must fire before removal.
+    expect(s.ls()).toContain('a.txt');
+    expect(s.ls()).toContain('b.txt');
+  });
+
+  it('mv to same name (self-rename) throws NameCollisionError', () => {
+    // The destination 'a.txt' already exists (it IS the source), so
+    // NameCollisionError is thrown before any mutation occurs.
+    const s = newSession();
+    s.touch('a.txt');
+    expect(() => s.mv('a.txt', 'a.txt')).toThrow(NameCollisionError);
+    expect(s.ls()).toEqual(['a.txt']);
+  });
+});
+
+describe('find — hardening', () => {
+  it('returns [] from an empty directory', () => {
+    const s = newSession();
+    expect(s.find('anything')).toEqual([]);
+  });
+
+  it('find from deeply nested cwd returns absolute paths', () => {
+    const s = newSession();
+    s.mkdir('a');
+    s.cd('a');
+    s.mkdir('b');
+    s.cd('b');
+    s.mkdir('c');
+    s.cd('c');
+    s.touch('deep.txt');
+    // cwd = /a/b/c; find should search the subtree of /a/b/c
+    expect(s.find('deep.txt')).toEqual(['/a/b/c/deep.txt']);
+  });
+});
+
+describe('ls — insertion order', () => {
+  it('returns names in insertion order (Map preserves insertion order)', () => {
+    // Documented behaviour: insertion order, not lexicographic order.
+    const s = newSession();
+    s.mkdir('z');
+    s.mkdir('a');
+    s.touch('m');
+    expect(s.ls()).toEqual(['z', 'a', 'm']);
+  });
+});
+
+describe('performance', () => {
+  it('find across a 1000-node tree completes in under 100ms', () => {
+    const s = newSession();
+    // Build a wide tree: 50 dirs at root, 20 files each = 1000 nodes.
+    for (let i = 0; i < 50; i++) {
+      s.mkdir(`dir${i}`);
+      s.cd(`dir${i}`);
+      for (let j = 0; j < 20; j++) {
+        s.touch(`file${j}.txt`);
+      }
+      s.cd('..');
+    }
+    s.touch('needle.txt');
+
+    const start = performance.now();
+    const results = s.find('needle.txt');
+    const elapsed = performance.now() - start;
+
+    expect(results).toEqual(['/needle.txt']);
+    expect(elapsed).toBeLessThan(100);
+  });
+});
+
 describe('independent sessions share one FileSystem', () => {
   it('two sessions over the same tree see each other’s mutations but keep separate cwd', () => {
     const fs = new FileSystem({ clock: new FixedClock() });

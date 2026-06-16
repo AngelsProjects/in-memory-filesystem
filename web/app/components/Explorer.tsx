@@ -42,13 +42,16 @@ export function Explorer() {
   );
 
   const showError = useCallback((message: string) => setError(message), []);
+  const closeFile = useCallback(() => setOpenFile(null), []);
 
   const refresh = useCallback(
-    async (target: string) => {
+    async (target: string, clearError = false) => {
       try {
         const { entries: next } = await fsApi.ls(target);
         setEntries(next);
-        setError(null);
+        // Only clear errors when refreshing due to navigation (clearError=true), not
+        // after mutations — mutation errors should stay visible until the user dismisses.
+        if (clearError) setError(null);
       } catch (err: unknown) {
         setEntries([]);
         setError(err instanceof FsApiError ? `${target}: ${err.message}` : 'Failed to list directory');
@@ -57,9 +60,9 @@ export function Explorer() {
     [],
   );
 
-  // Reload listing whenever the path changes.
+  // Reload listing whenever the path changes; also clear any prior error.
   useEffect(() => {
-    void refresh(path);
+    void refresh(path, true);
   }, [path, refresh]);
 
   function navigate(target: string) {
@@ -179,7 +182,7 @@ export function Explorer() {
       </div>
 
       {openFile && (
-        <FileModal path={openFile} onClose={() => setOpenFile(null)} onError={showError} />
+        <FileModal path={openFile} onClose={closeFile} onError={showError} />
       )}
     </div>
   );

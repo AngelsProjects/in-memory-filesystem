@@ -47,3 +47,15 @@ export function getFileSystem(): FileSystem {
   }
   return instance;
 }
+
+/**
+ * Replace the singleton with a freshly-seeded instance.
+ *
+ * Intended only for E2E test global setup (POST /api/fs/reset). Never call
+ * from production paths — this discards all in-flight state.
+ */
+export function resetFileSystem(): void {
+  const fresh = new FileSystem();
+  seed(fresh);
+  globalRef[GLOBAL_KEY] = fresh;
+}
