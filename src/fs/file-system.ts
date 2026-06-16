@@ -273,16 +273,17 @@ export class FileSystem {
     return child;
   }
 
-  /** Recursive DFS helper for {@link find}. Visits `dir` then its children. */
-  private dfs(dir: DirectoryNode, name: string, acc: string[]): void {
-    for (const childName of dir.childNames()) {
-      const child = dir.getChild(childName);
-      if (child === undefined) continue; // should never happen; satisfies undefined checks
-      if (child.name === name) {
-        acc.push(this.paths.absolutePathOf(child));
-      }
-      if (child.isDirectory()) {
-        this.dfs(child, name, acc);
+  /** Iterative DFS via explicit stack — avoids call-stack overflow on deep trees. */
+  private dfs(start: DirectoryNode, name: string, acc: string[]): void {
+    const stack: DirectoryNode[] = [start];
+    while (stack.length > 0) {
+      const dir = stack.pop();
+      if (dir === undefined) continue;
+      for (const childName of dir.childNames()) {
+        const child = dir.getChild(childName);
+        if (child === undefined) continue;
+        if (child.name === name) acc.push(this.paths.absolutePathOf(child));
+        if (child.isDirectory()) stack.push(child);
       }
     }
   }
