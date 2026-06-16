@@ -70,6 +70,13 @@ and is **not** shared across multiple server instances / serverless cold starts 
 fine for a single-process demo. For production, back the singleton with a durable
 store behind the same `FileSystem` facade; call sites do not change.
 
+## Deploying to Vercel
+
+Set the project **Root Directory** to `web/`. `web/vercel.json` pins the build
+command to `next build --webpack` (see the build note below). The in-memory
+singleton caveat above applies: a single serverless instance keeps its own tree,
+and state resets on cold start.
+
 ## Build note
 
 The web build uses webpack (`next build --webpack`) with
