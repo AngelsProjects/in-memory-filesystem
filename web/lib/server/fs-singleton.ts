@@ -1,7 +1,17 @@
 import 'server-only';
 import { FileSystem } from '@core/file-system';
 
-let instance: FileSystem | undefined;
+/**
+ * Hold the instance on `globalThis` rather than a module-scoped `let`. In Next.js
+ * dev, route handlers can be bundled into separate module graphs and Fast Refresh
+ * re-evaluates modules, so a module-scoped singleton yields a *different*, freshly
+ * seeded `FileSystem` per route — a file created via `/touch` then vanishes on
+ * `/write`. A `globalThis` key is shared across every bundle and survives HMR.
+ */
+const GLOBAL_KEY = Symbol.for('material-security.fs-singleton');
+
+type GlobalWithFs = typeof globalThis & { [GLOBAL_KEY]?: FileSystem };
+const globalRef = globalThis as GlobalWithFs;
 
 /** Build the demo tree once. See the ADR for the singleton/persistence tradeoff. */
 function seed(fs: FileSystem): void {
@@ -29,9 +39,11 @@ function seed(fs: FileSystem): void {
  * @returns The shared filesystem instance.
  */
 export function getFileSystem(): FileSystem {
+  let instance = globalRef[GLOBAL_KEY];
   if (instance === undefined) {
     instance = new FileSystem();
     seed(instance);
+    globalRef[GLOBAL_KEY] = instance;
   }
   return instance;
 }

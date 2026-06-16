@@ -15,7 +15,12 @@ type OptimisticAction =
   | { type: 'remove'; name: string };
 
 function reduceOptimistic(state: Entry[], action: OptimisticAction): Entry[] {
-  if (action.type === 'add') return [...state, action.entry];
+  if (action.type === 'add') {
+    // Guard against a duplicate key during the window where the optimistic add
+    // still applies but `refresh` has already loaded the real entry.
+    if (state.some((e) => e.name === action.entry.name)) return state;
+    return [...state, action.entry];
+  }
   return state.filter((e) => e.name !== action.name);
 }
 
