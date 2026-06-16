@@ -239,6 +239,16 @@ describe('move', () => {
     fs.createFile(fs.root, 'a.txt');
     expect(() => fs.move(fs.root, 'a.txt', dest)).toThrow(InvalidPathError);
   });
+
+  it('collision guard fires before source removal — source still present after NameCollisionError', () => {
+    const fs = newFs();
+    fs.createFile(fs.root, 'a.txt');
+    fs.createFile(fs.root, 'b.txt');
+    expect(() => fs.move(fs.root, 'a.txt', 'b.txt')).toThrow(NameCollisionError);
+    // source must still exist — data-loss guard
+    expect(fs.list(fs.root)).toContain('a.txt');
+    expect(fs.list(fs.root)).toContain('b.txt');
+  });
 });
 
 describe('find', () => {
