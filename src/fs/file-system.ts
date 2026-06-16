@@ -22,6 +22,14 @@
  */
 
 import { SystemClock, type Clock } from './clock.js';
+import {
+  InvalidPathError,
+  IsADirectoryError,
+  NameCollisionError,
+  NotADirectoryError,
+  NotFoundError,
+  RemoveRootError,
+} from './errors.js';
 import { DirectoryNode, FileNode, type FileSystemNode } from './nodes.js';
 import { PathResolver } from './path.js';
 
@@ -52,10 +60,6 @@ export class FileSystem {
     this.clock = deps.clock ?? new SystemClock();
     this.paths = deps.pathResolver ?? new PathResolver();
     this.rootDir = new DirectoryNode('/', null, this.clock);
-    // Fields are consumed by the operation bodies, implemented in the GREEN phase.
-    void this.rootDir;
-    void this.paths;
-    throw new Error('not implemented');
   }
 
   /**
@@ -66,7 +70,7 @@ export class FileSystem {
    * @returns The root {@link DirectoryNode}.
    */
   public get root(): DirectoryNode {
-    throw new Error('not implemented');
+    return this.rootDir;
   }
 
   /**
@@ -77,24 +81,31 @@ export class FileSystem {
    * @param node Any node in this tree.
    * @returns `/` at root, else `/a/b/c` (no trailing slash).
    */
-  public pathOf(_node: FileSystemNode): string {
-    throw new Error('not implemented');
+  public pathOf(node: FileSystemNode): string {
+    return this.paths.absolutePathOf(node);
   }
 
   /**
    * Resolve a path to a directory, for navigation. Honours `.`/`..`, absolute
    * (`/a/b`) and relative paths.
    *
-   * **Complexity:** O(length of path).
+   * **Complexity:** O(length of path segments).
    *
    * @param from Directory to resolve relative paths against.
    * @param path Target path (`.`, `..`, `/`, child name, or multi-segment).
    * @returns The resolved {@link DirectoryNode}.
    * @throws {NotFoundError}      If a segment names a missing entry.
-   * @throws {NotADirectoryError} If a segment names a file.
+   * @throws {NotADirectoryError} If any segment (including the final) names a file.
    */
-  public resolveDirectory(_from: DirectoryNode, _path: string): DirectoryNode {
-    throw new Error('not implemented');
+  public resolveDirectory(from: DirectoryNode, path: string): DirectoryNode {
+    const node = this.paths.resolve(path, from, this.rootDir);
+    if (node === undefined) {
+      throw new NotFoundError(path);
+    }
+    if (!node.isDirectory()) {
+      throw new NotADirectoryError(node.name);
+    }
+    return node;
   }
 
   /**
@@ -105,8 +116,8 @@ export class FileSystem {
    * @param dir Directory to list.
    * @returns Child names; `[]` when empty.
    */
-  public list(_dir: DirectoryNode): string[] {
-    throw new Error('not implemented');
+  public list(dir: DirectoryNode): string[] {
+    return dir.childNames();
   }
 
   /**
@@ -120,8 +131,11 @@ export class FileSystem {
    * @throws {InvalidPathError}   If `name` is empty, contains `/`, or is `.`/`..`.
    * @throws {NameCollisionError} If a child of that name already exists.
    */
-  public makeDirectory(_dir: DirectoryNode, _name: string): DirectoryNode {
-    throw new Error('not implemented');
+  public makeDirectory(dir: DirectoryNode, name: string): DirectoryNode {
+    this.assertValidName(name);
+    const node = new DirectoryNode(name, null, this.clock);
+    dir.addChild(node); // throws NameCollisionError on duplicate
+    return node;
   }
 
   /**
@@ -131,12 +145,19 @@ export class FileSystem {
    *
    * @param dir  Parent directory.
    * @param name Child directory name.
+   * @throws {RemoveRootError}    If `name` is `/` (root cannot be removed).
    * @throws {NotFoundError}      If no such child exists.
    * @throws {NotADirectoryError} If the child is a file.
-   * @throws {RemoveRootError}    If `name` resolves to the root.
    */
-  public removeDirectory(_dir: DirectoryNode, _name: string): void {
-    throw new Error('not implemented');
+  public removeDirectory(dir: DirectoryNode, name: string): void {
+    // Explicit root guard — root has no parent to be removed from.
+    if (name === '/') throw new RemoveRootError();
+
+    const child = dir.getChild(name);
+    if (child === undefined) throw new NotFoundError(name);
+    if (!child.isDirectory()) throw new NotADirectoryError(name);
+
+    dir.removeChild(name);
   }
 
   /**
@@ -150,8 +171,11 @@ export class FileSystem {
    * @throws {InvalidPathError}   If `name` is empty, contains `/`, or is `.`/`..`.
    * @throws {NameCollisionError} If a child of that name already exists.
    */
-  public createFile(_dir: DirectoryNode, _name: string): FileNode {
-    throw new Error('not implemented');
+  public createFile(dir: DirectoryNode, name: string): FileNode {
+    this.assertValidName(name);
+    const node = new FileNode(name, null, this.clock);
+    dir.addChild(node);
+    return node;
   }
 
   /**
@@ -165,8 +189,9 @@ export class FileSystem {
    * @throws {NotFoundError}     If no such child exists.
    * @throws {IsADirectoryError} If the child is a directory.
    */
-  public writeFile(_dir: DirectoryNode, _name: string, _content: string): void {
-    throw new Error('not implemented');
+  public writeFile(dir: DirectoryNode, name: string, content: string): void {
+    const file = this.requireFile(dir, name);
+    file.write(content);
   }
 
   /**
@@ -180,8 +205,8 @@ export class FileSystem {
    * @throws {NotFoundError}     If no such child exists.
    * @throws {IsADirectoryError} If the child is a directory.
    */
-  public readFile(_dir: DirectoryNode, _name: string): string {
-    throw new Error('not implemented');
+  public readFile(dir: DirectoryNode, name: string): string {
+    return this.requireFile(dir, name).read();
   }
 
   /**
@@ -197,21 +222,68 @@ export class FileSystem {
    * @throws {InvalidPathError}   If `destination` is empty, contains `/`, or is `.`/`..`.
    * @throws {NameCollisionError} If `destination` already exists.
    */
-  public move(_dir: DirectoryNode, _source: string, _destination: string): void {
-    throw new Error('not implemented');
+  public move(dir: DirectoryNode, source: string, destination: string): void {
+    const file = this.requireFile(dir, source); // throws NotFoundError / IsADirectoryError
+    this.assertValidName(destination);          // throws InvalidPathError
+
+    // Guard collision BEFORE removing source: addChild on failure would leave the
+    // tree with neither old nor new entry. NameCollisionError is imported at top.
+    if (dir.getChild(destination) !== undefined) {
+      throw new NameCollisionError(destination);
+    }
+
+    dir.removeChild(source);
+    // Cannot mutate `name` (readonly), so replace with a new FileNode copying content.
+    const renamed = new FileNode(destination, null, this.clock, file.read());
+    dir.addChild(renamed);
   }
 
   /**
    * Find every node in a directory's subtree whose name matches exactly, each
    * with its absolute path.
    *
-   * **Complexity:** O(n) — DFS over the subtree.
+   * **Complexity:** O(n) — DFS pre-order over the subtree, every node visited once.
    *
    * @param dir  Root of the search.
    * @param name Exact name to match.
    * @returns Absolute paths of all matches (DFS pre-order); `[]` if none.
    */
-  public find(_dir: DirectoryNode, _name: string): string[] {
-    throw new Error('not implemented');
+  public find(dir: DirectoryNode, name: string): string[] {
+    const results: string[] = [];
+    this.dfs(dir, name, results);
+    return results;
+  }
+
+  // ── Private helpers ──────────────────────────────────────────────────────────
+
+  /** Throw {@link InvalidPathError} if `name` cannot be used as a child name. */
+  private assertValidName(name: string): void {
+    if (!this.paths.isValidName(name)) throw new InvalidPathError(name);
+  }
+
+  /**
+   * Resolve a child by name, assert it is a file.
+   * @throws {NotFoundError}     If no such child.
+   * @throws {IsADirectoryError} If the child is a directory.
+   */
+  private requireFile(dir: DirectoryNode, name: string): FileNode {
+    const child = dir.getChild(name);
+    if (child === undefined) throw new NotFoundError(name);
+    if (!child.isFile()) throw new IsADirectoryError(name);
+    return child;
+  }
+
+  /** Recursive DFS helper for {@link find}. Visits `dir` then its children. */
+  private dfs(dir: DirectoryNode, name: string, acc: string[]): void {
+    for (const childName of dir.childNames()) {
+      const child = dir.getChild(childName);
+      if (child === undefined) continue; // should never happen; satisfies undefined checks
+      if (child.name === name) {
+        acc.push(this.paths.absolutePathOf(child));
+      }
+      if (child.isDirectory()) {
+        this.dfs(child, name, acc);
+      }
+    }
   }
 }
