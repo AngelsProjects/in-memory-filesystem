@@ -60,8 +60,20 @@ collide with Part-1's strict node + Vitest config. A pnpm workspace links them;
 ### The singleton
 
 `lib/server/fs-singleton.ts` lazily constructs **one** `FileSystem` at module
-scope and seeds a small demo tree (a few dirs + files). Module scope ⇒ one tree
-per server process, shared across all requests and clients.
+scope and seeds a demo tree. Module scope ⇒ one tree per server process, shared
+across all requests and clients.
+
+**Seed tree (minimum — lets a reviewer demo every feature with no manual setup):**
+
+```text
+/school/homework/            (nested dirs)
+/school/homework/math.txt    (with content)
+/school/notes.txt            (with content)
+/docs/math.txt               (same name as the homework one)
+```
+
+The duplicate `math.txt` name (in `/school/homework` and `/docs`) means
+`find('math.txt')` returns **2 results** — demonstrates find directly.
 
 **Tradeoff (documented in README + ADR):**
 - State lives in process memory: it resets on server restart and is **not** shared
@@ -144,6 +156,18 @@ function toResponse(err: unknown): Response // FileSystemError -> {error:{code,m
 Unknown (non-`FileSystemError`) errors -> 500. zod failures -> 400 with issues.
 This is the ONLY place HTTP status logic for FS errors lives.
 
+### validation (zod) — `mv` destination
+
+Belt-and-suspenders: validate the `mv` destination at the **boundary** as well as
+in the core. The zod schema rejects path separators before the request reaches
+core:
+
+```ts
+destination: z.string().min(1).regex(/^[^/]+$/, 'destination must be a plain name with no path separators')
+```
+
+Core still independently validates (`assertValidName`) — two layers.
+
 ### Typed API client (`lib/api-client.ts`)
 
 One function per endpoint, fully typed args/returns, no `any`. On non-2xx it
@@ -154,6 +178,11 @@ and `status` so the UI branches on `code`, never on message text.
 
 Single-page explorer. State held: the **current path** being viewed (URL-backed),
 the listing, and transient UI (open file, dialogs). No FS tree mirrored client-side.
+
+**URL state:** the current path is the `?path=` **search param**, read via
+`useSearchParams` and updated via `useRouter().push` from `next/navigation`. No
+dynamic route segments. Navigation = push a new `?path=`; breadcrumb/back work via
+the URL. Missing/empty `?path=` defaults to `/`.
 
 Components:
 - **Breadcrumb** — segments of the current path; click an ancestor to navigate.
