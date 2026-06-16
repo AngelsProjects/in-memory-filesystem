@@ -210,6 +210,21 @@ export class FileSystem {
   }
 
   /**
+   * Remove a file that is a direct child of `dir`.
+   *
+   * **Complexity:** O(1).
+   *
+   * @param dir  Parent directory.
+   * @param name File name.
+   * @throws {NotFoundError}     If no such child exists.
+   * @throws {IsADirectoryError} If the child is a directory.
+   */
+  public removeFile(dir: DirectoryNode, name: string): void {
+    this.requireFile(dir, name); // throws NotFoundError / IsADirectoryError
+    dir.removeChild(name);
+  }
+
+  /**
    * Rename/move a file within the same directory.
    *
    * **Complexity:** O(1).
