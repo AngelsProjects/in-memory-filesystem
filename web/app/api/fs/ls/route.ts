@@ -1,6 +1,6 @@
-import { handleLs } from '../../../../lib/server/handlers.js';
-import { pathQuerySchema } from '../../../../lib/server/validation.js';
-import { validationResponse } from '../../../../lib/server/validation-response.js';
+import { handleLs } from '@/lib/server/handlers';
+import { pathQuerySchema } from '@/lib/server/validation';
+import { validationResponse } from '@/lib/server/validation-response';
 
 export function GET(request: Request) {
   const path = new URL(request.url).searchParams.get('path') ?? undefined;

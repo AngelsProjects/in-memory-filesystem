@@ -1,3 +1,10 @@
+import { Suspense } from 'react';
+import { Explorer } from './components/Explorer';
+
 export default function Home() {
-  return <main>File Explorer (scaffold)</main>;
+  return (
+    <Suspense fallback={<div className="shell">loading…</div>}>
+      <Explorer />
+    </Suspense>
+  );
 }

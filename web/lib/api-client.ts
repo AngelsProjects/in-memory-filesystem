@@ -5,7 +5,7 @@ import type {
   LsResponse,
   OkResponse,
   ReadResponse,
-} from './types.js';
+} from './types';
 
 /** Error thrown by the client on any non-2xx API response. Branch on `code`. */
 export class FsApiError extends Error {

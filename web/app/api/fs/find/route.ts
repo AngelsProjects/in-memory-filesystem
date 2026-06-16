@@ -1,6 +1,6 @@
-import { handleFind } from '../../../../lib/server/handlers.js';
-import { findQuerySchema } from '../../../../lib/server/validation.js';
-import { validationResponse } from '../../../../lib/server/validation-response.js';
+import { handleFind } from '@/lib/server/handlers';
+import { findQuerySchema } from '@/lib/server/validation';
+import { validationResponse } from '@/lib/server/validation-response';
 
 export function GET(request: Request) {
   const sp = new URL(request.url).searchParams;

@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
 import type { DirectoryNode } from '@core/nodes';
 import { RemoveRootError } from '@core/errors';
-import { getFileSystem } from './fs-singleton.js';
-import { parentAndLeaf } from './path-ops.js';
-import { toResponse } from './error-response.js';
-import type { Entry } from '../types.js';
+import { getFileSystem } from './fs-singleton';
+import { parentAndLeaf } from './path-ops';
+import { toResponse } from './error-response';
+import type { Entry } from '../types';
 
 /** Map a directory's children to typed entries (file/dir). */
 function entriesOf(dir: DirectoryNode): Entry[] {
