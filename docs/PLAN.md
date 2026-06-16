@@ -99,8 +99,13 @@ deterministic without extra bookkeeping.
 ## 3. SOLID Mapping
 
 - **Single Responsibility** — `FileNode`/`DirectoryNode`/`FileLeaf` model structure only.
-  `FileSystem` owns tree invariants and traversal. `Session` owns cwd navigation state. The
-  web route handlers own HTTP translation. No class mixes structure, state, and transport.
+  `FileSystem` owns tree invariants and **stateless, explicit-target** operations (every
+  method is told which directory to act in); it holds **no cwd**. `Session` owns the
+  current-working-directory navigation state and the shell API, delegating all structural
+  work to `FileSystem`. The web route handlers own HTTP translation. No class mixes
+  structure, navigation state, and transport. Because `FileSystem` is stateless, one shared
+  server-side tree can back many independent `Session`s (each with its own cwd) — the
+  foundation the In-Browser File Explorer extension builds on.
 - **Open/Closed** — New node kinds (symlink, hardlink) or new operations are added by
   extending the node hierarchy or adding methods, without modifying existing nodes. The
   error hierarchy extends the same way.

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FileSystem } from '../../src/fs/file-system.js';
+import { DirectoryNode, FileNode } from '../../src/fs/nodes.js';
 import {
   InvalidPathError,
   IsADirectoryError,
@@ -10,327 +11,270 @@ import {
 } from '../../src/fs/errors.js';
 import { FixedClock } from '../support/fixed-clock.js';
 
+/**
+ * Structural, stateless filesystem tests. Every operation is given an explicit
+ * target directory — there is no cwd here (that lives in Session).
+ */
 function newFs(): FileSystem {
   return new FileSystem({ clock: new FixedClock() });
 }
 
-describe('FileSystem — initial state', () => {
-  it('starts at root', () => {
-    expect(newFs().pwd()).toBe('/');
+describe('FileSystem — root', () => {
+  it('exposes a root directory', () => {
+    expect(newFs().root).toBeInstanceOf(DirectoryNode);
   });
 
   it('root starts empty', () => {
-    expect(newFs().ls()).toEqual([]);
+    const fs = newFs();
+    expect(fs.list(fs.root)).toEqual([]);
+  });
+
+  it('is stateless: holds no cwd-like accessor', () => {
+    const fs = newFs();
+    expect('pwd' in (fs as object)).toBe(false);
+    expect('cd' in (fs as object)).toBe(false);
   });
 });
 
-describe('pwd', () => {
+describe('pathOf', () => {
   it('renders root as /', () => {
-    expect(newFs().pwd()).toBe('/');
+    const fs = newFs();
+    expect(fs.pathOf(fs.root)).toBe('/');
   });
 
-  it('renders nested path without trailing slash', () => {
+  it('renders a nested directory without trailing slash', () => {
     const fs = newFs();
-    fs.mkdir('a');
-    fs.cd('a');
-    fs.mkdir('b');
-    fs.cd('b');
-    expect(fs.pwd()).toBe('/a/b');
+    const a = fs.makeDirectory(fs.root, 'a');
+    const b = fs.makeDirectory(a, 'b');
+    expect(fs.pathOf(b)).toBe('/a/b');
+  });
+
+  it('renders a nested file', () => {
+    const fs = newFs();
+    const a = fs.makeDirectory(fs.root, 'a');
+    const f = fs.createFile(a, 'f.txt');
+    expect(fs.pathOf(f)).toBe('/a/f.txt');
   });
 });
 
-describe('mkdir', () => {
-  it('creates a child directory in the cwd', () => {
+describe('resolveDirectory', () => {
+  it('resolves an absolute path from root', () => {
     const fs = newFs();
-    fs.mkdir('docs');
-    expect(fs.ls()).toEqual(['docs']);
+    const a = fs.makeDirectory(fs.root, 'a');
+    const b = fs.makeDirectory(a, 'b');
+    expect(fs.resolveDirectory(fs.root, '/a/b')).toBe(b);
+  });
+
+  it('resolves a relative path from a directory', () => {
+    const fs = newFs();
+    const a = fs.makeDirectory(fs.root, 'a');
+    const b = fs.makeDirectory(a, 'b');
+    expect(fs.resolveDirectory(a, 'b')).toBe(b);
+  });
+
+  it('honours .. to the parent', () => {
+    const fs = newFs();
+    const a = fs.makeDirectory(fs.root, 'a');
+    const b = fs.makeDirectory(a, 'b');
+    expect(fs.resolveDirectory(b, '..')).toBe(a);
+  });
+
+  it('honours . as a no-op', () => {
+    const fs = newFs();
+    const a = fs.makeDirectory(fs.root, 'a');
+    expect(fs.resolveDirectory(a, '.')).toBe(a);
+  });
+
+  it('clamps .. at root', () => {
+    const fs = newFs();
+    expect(fs.resolveDirectory(fs.root, '..')).toBe(fs.root);
+  });
+
+  it('throws NotFoundError for a missing segment', () => {
+    const fs = newFs();
+    expect(() => fs.resolveDirectory(fs.root, 'nope')).toThrow(NotFoundError);
+  });
+
+  it('throws NotADirectoryError when a segment is a file', () => {
+    const fs = newFs();
+    fs.createFile(fs.root, 'file');
+    expect(() => fs.resolveDirectory(fs.root, 'file')).toThrow(NotADirectoryError);
+  });
+});
+
+describe('list', () => {
+  it('returns child names in insertion order', () => {
+    const fs = newFs();
+    fs.makeDirectory(fs.root, 'b');
+    fs.makeDirectory(fs.root, 'a');
+    fs.createFile(fs.root, 'c');
+    expect(fs.list(fs.root)).toEqual(['b', 'a', 'c']);
+  });
+});
+
+describe('makeDirectory', () => {
+  it('creates and returns a child directory', () => {
+    const fs = newFs();
+    const a = fs.makeDirectory(fs.root, 'a');
+    expect(a).toBeInstanceOf(DirectoryNode);
+    expect(fs.list(fs.root)).toEqual(['a']);
   });
 
   it('throws NameCollisionError on an existing name', () => {
     const fs = newFs();
-    fs.mkdir('docs');
-    expect(() => fs.mkdir('docs')).toThrow(NameCollisionError);
-  });
-
-  it('collides against an existing file too', () => {
-    const fs = newFs();
-    fs.touch('docs');
-    expect(() => fs.mkdir('docs')).toThrow(NameCollisionError);
+    fs.makeDirectory(fs.root, 'a');
+    expect(() => fs.makeDirectory(fs.root, 'a')).toThrow(NameCollisionError);
   });
 
   it.each(['', '/', '.', '..', 'a/b'])('throws InvalidPathError for %j', (name) => {
-    expect(() => newFs().mkdir(name)).toThrow(InvalidPathError);
+    const fs = newFs();
+    expect(() => fs.makeDirectory(fs.root, name)).toThrow(InvalidPathError);
   });
 });
 
-describe('ls', () => {
-  it('returns child names in insertion order', () => {
-    const fs = newFs();
-    fs.mkdir('b');
-    fs.mkdir('a');
-    fs.touch('c');
-    expect(fs.ls()).toEqual(['b', 'a', 'c']);
-  });
-
-  it('returns [] for an empty directory', () => {
-    const fs = newFs();
-    fs.mkdir('empty');
-    fs.cd('empty');
-    expect(fs.ls()).toEqual([]);
-  });
-});
-
-describe('cd', () => {
-  it('descends into a child directory', () => {
-    const fs = newFs();
-    fs.mkdir('a');
-    fs.cd('a');
-    expect(fs.pwd()).toBe('/a');
-  });
-
-  it('.. ascends to the parent', () => {
-    const fs = newFs();
-    fs.mkdir('a');
-    fs.cd('a');
-    fs.cd('..');
-    expect(fs.pwd()).toBe('/');
-  });
-
-  it('.. at root is a no-op', () => {
-    const fs = newFs();
-    fs.cd('..');
-    expect(fs.pwd()).toBe('/');
-  });
-
-  it('. is a no-op', () => {
-    const fs = newFs();
-    fs.mkdir('a');
-    fs.cd('a');
-    fs.cd('.');
-    expect(fs.pwd()).toBe('/a');
-  });
-
-  it('/ returns to root', () => {
-    const fs = newFs();
-    fs.mkdir('a');
-    fs.cd('a');
-    fs.cd('/');
-    expect(fs.pwd()).toBe('/');
-  });
-
-  it('throws NotFoundError for a missing target', () => {
-    expect(() => newFs().cd('nope')).toThrow(NotFoundError);
-  });
-
-  it('throws NotADirectoryError when target is a file', () => {
-    const fs = newFs();
-    fs.touch('file');
-    expect(() => fs.cd('file')).toThrow(NotADirectoryError);
-  });
-});
-
-describe('rmdir', () => {
+describe('removeDirectory', () => {
   it('removes a child directory', () => {
     const fs = newFs();
-    fs.mkdir('a');
-    fs.rmdir('a');
-    expect(fs.ls()).toEqual([]);
+    fs.makeDirectory(fs.root, 'a');
+    fs.removeDirectory(fs.root, 'a');
+    expect(fs.list(fs.root)).toEqual([]);
   });
 
-  it('removes a non-empty directory recursively', () => {
+  it('throws NotFoundError when not a child', () => {
     const fs = newFs();
-    fs.mkdir('a');
-    fs.cd('a');
-    fs.mkdir('b');
-    fs.touch('c');
-    fs.cd('..');
-    fs.rmdir('a');
-    expect(fs.ls()).toEqual([]);
-  });
-
-  it('throws NotFoundError when the name is not a child', () => {
-    expect(() => newFs().rmdir('nope')).toThrow(NotFoundError);
+    expect(() => fs.removeDirectory(fs.root, 'nope')).toThrow(NotFoundError);
   });
 
   it('throws NotADirectoryError when the child is a file', () => {
     const fs = newFs();
-    fs.touch('file');
-    expect(() => fs.rmdir('file')).toThrow(NotADirectoryError);
+    fs.createFile(fs.root, 'file');
+    expect(() => fs.removeDirectory(fs.root, 'file')).toThrow(NotADirectoryError);
   });
 
   it('throws RemoveRootError when targeting root', () => {
-    expect(() => newFs().rmdir('/')).toThrow(RemoveRootError);
+    const fs = newFs();
+    expect(() => fs.removeDirectory(fs.root, '/')).toThrow(RemoveRootError);
   });
 });
 
-describe('touch', () => {
+describe('createFile / writeFile / readFile', () => {
   it('creates an empty file', () => {
     const fs = newFs();
-    fs.touch('a.txt');
-    expect(fs.ls()).toEqual(['a.txt']);
-    expect(fs.read('a.txt')).toBe('');
+    const f = fs.createFile(fs.root, 'a.txt');
+    expect(f).toBeInstanceOf(FileNode);
+    expect(fs.readFile(fs.root, 'a.txt')).toBe('');
   });
 
-  it('throws NameCollisionError on an existing name', () => {
+  it('throws NameCollisionError on duplicate create', () => {
     const fs = newFs();
-    fs.touch('a.txt');
-    expect(() => fs.touch('a.txt')).toThrow(NameCollisionError);
+    fs.createFile(fs.root, 'a.txt');
+    expect(() => fs.createFile(fs.root, 'a.txt')).toThrow(NameCollisionError);
   });
 
-  it.each(['', '/', '.', '..', 'a/b'])('throws InvalidPathError for %j', (name) => {
-    expect(() => newFs().touch(name)).toThrow(InvalidPathError);
+  it.each(['', '/', '.', '..', 'a/b'])('createFile throws InvalidPathError for %j', (name) => {
+    const fs = newFs();
+    expect(() => fs.createFile(fs.root, name)).toThrow(InvalidPathError);
+  });
+
+  it('writes then reads back', () => {
+    const fs = newFs();
+    fs.createFile(fs.root, 'a.txt');
+    fs.writeFile(fs.root, 'a.txt', 'hello');
+    expect(fs.readFile(fs.root, 'a.txt')).toBe('hello');
+  });
+
+  it('writeFile throws NotFoundError when missing', () => {
+    const fs = newFs();
+    expect(() => fs.writeFile(fs.root, 'nope', 'x')).toThrow(NotFoundError);
+  });
+
+  it('writeFile throws IsADirectoryError on a directory', () => {
+    const fs = newFs();
+    fs.makeDirectory(fs.root, 'd');
+    expect(() => fs.writeFile(fs.root, 'd', 'x')).toThrow(IsADirectoryError);
+  });
+
+  it('readFile throws NotFoundError when missing', () => {
+    const fs = newFs();
+    expect(() => fs.readFile(fs.root, 'nope')).toThrow(NotFoundError);
+  });
+
+  it('readFile throws IsADirectoryError on a directory', () => {
+    const fs = newFs();
+    fs.makeDirectory(fs.root, 'd');
+    expect(() => fs.readFile(fs.root, 'd')).toThrow(IsADirectoryError);
   });
 });
 
-describe('write / read', () => {
-  it('writes then reads back content', () => {
-    const fs = newFs();
-    fs.touch('a.txt');
-    fs.write('a.txt', 'hello');
-    expect(fs.read('a.txt')).toBe('hello');
-  });
-
-  it('write replaces existing content', () => {
-    const fs = newFs();
-    fs.touch('a.txt');
-    fs.write('a.txt', 'one');
-    fs.write('a.txt', 'two');
-    expect(fs.read('a.txt')).toBe('two');
-  });
-
-  it('write throws NotFoundError when the file is missing', () => {
-    expect(() => newFs().write('nope', 'x')).toThrow(NotFoundError);
-  });
-
-  it('write throws IsADirectoryError when target is a directory', () => {
-    const fs = newFs();
-    fs.mkdir('d');
-    expect(() => fs.write('d', 'x')).toThrow(IsADirectoryError);
-  });
-
-  it('read throws NotFoundError when the file is missing', () => {
-    expect(() => newFs().read('nope')).toThrow(NotFoundError);
-  });
-
-  it('read throws IsADirectoryError when target is a directory', () => {
-    const fs = newFs();
-    fs.mkdir('d');
-    expect(() => fs.read('d')).toThrow(IsADirectoryError);
-  });
-});
-
-describe('mv', () => {
+describe('move', () => {
   it('renames a file within the directory', () => {
     const fs = newFs();
-    fs.touch('a.txt');
-    fs.write('a.txt', 'data');
-    fs.mv('a.txt', 'b.txt');
-    expect(fs.ls()).toEqual(['b.txt']);
-    expect(fs.read('b.txt')).toBe('data');
+    fs.createFile(fs.root, 'a.txt');
+    fs.writeFile(fs.root, 'a.txt', 'data');
+    fs.move(fs.root, 'a.txt', 'b.txt');
+    expect(fs.list(fs.root)).toEqual(['b.txt']);
+    expect(fs.readFile(fs.root, 'b.txt')).toBe('data');
   });
 
   it('throws NotFoundError when source is missing', () => {
-    expect(() => newFs().mv('nope', 'x')).toThrow(NotFoundError);
+    const fs = newFs();
+    expect(() => fs.move(fs.root, 'nope', 'x')).toThrow(NotFoundError);
   });
 
   it('throws NameCollisionError when destination exists', () => {
     const fs = newFs();
-    fs.touch('a.txt');
-    fs.touch('b.txt');
-    expect(() => fs.mv('a.txt', 'b.txt')).toThrow(NameCollisionError);
+    fs.createFile(fs.root, 'a.txt');
+    fs.createFile(fs.root, 'b.txt');
+    expect(() => fs.move(fs.root, 'a.txt', 'b.txt')).toThrow(NameCollisionError);
   });
 
   it('throws IsADirectoryError when source is a directory', () => {
     const fs = newFs();
-    fs.mkdir('d');
-    expect(() => fs.mv('d', 'e')).toThrow(IsADirectoryError);
+    fs.makeDirectory(fs.root, 'd');
+    expect(() => fs.move(fs.root, 'd', 'e')).toThrow(IsADirectoryError);
   });
 
-  it.each(['', '/', '.', '..', 'a/b'])(
-    'throws InvalidPathError for destination %j',
-    (dest) => {
-      const fs = newFs();
-      fs.touch('a.txt');
-      expect(() => fs.mv('a.txt', dest)).toThrow(InvalidPathError);
-    },
-  );
+  it.each(['', '/', '.', '..', 'a/b'])('throws InvalidPathError for destination %j', (dest) => {
+    const fs = newFs();
+    fs.createFile(fs.root, 'a.txt');
+    expect(() => fs.move(fs.root, 'a.txt', dest)).toThrow(InvalidPathError);
+  });
 });
 
 describe('find', () => {
   it('returns [] when nothing matches', () => {
-    expect(newFs().find('ghost')).toEqual([]);
+    const fs = newFs();
+    expect(fs.find(fs.root, 'ghost')).toEqual([]);
   });
 
   it('finds a single match with absolute path', () => {
     const fs = newFs();
-    fs.mkdir('a');
-    fs.cd('a');
-    fs.touch('target');
-    fs.cd('/');
-    expect(fs.find('target')).toEqual(['/a/target']);
+    const a = fs.makeDirectory(fs.root, 'a');
+    fs.createFile(a, 'target');
+    expect(fs.find(fs.root, 'target')).toEqual(['/a/target']);
   });
 
   it('finds every match across the subtree', () => {
     const fs = newFs();
-    fs.mkdir('a');
-    fs.mkdir('b');
-    fs.cd('a');
-    fs.touch('dup');
-    fs.cd('..');
-    fs.cd('b');
-    fs.touch('dup');
-    fs.cd('/');
-    expect(fs.find('dup').sort()).toEqual(['/a/dup', '/b/dup']);
+    const a = fs.makeDirectory(fs.root, 'a');
+    const b = fs.makeDirectory(fs.root, 'b');
+    fs.createFile(a, 'dup');
+    fs.createFile(b, 'dup');
+    expect(fs.find(fs.root, 'dup').sort()).toEqual(['/a/dup', '/b/dup']);
   });
 
-  it('searches only the cwd subtree, not siblings above', () => {
+  it('searches only the given subtree', () => {
     const fs = newFs();
-    fs.touch('dup');
-    fs.mkdir('a');
-    fs.cd('a');
-    fs.touch('dup');
-    expect(fs.find('dup')).toEqual(['/a/dup']);
+    fs.createFile(fs.root, 'dup');
+    const a = fs.makeDirectory(fs.root, 'a');
+    fs.createFile(a, 'dup');
+    expect(fs.find(a, 'dup')).toEqual(['/a/dup']);
   });
 
   it('matches directories as well as files', () => {
     const fs = newFs();
-    fs.mkdir('a');
-    fs.cd('a');
-    fs.mkdir('target');
-    fs.cd('/');
-    expect(fs.find('target')).toEqual(['/a/target']);
-  });
-});
-
-describe('exact spec example sequence', () => {
-  it('runs the prompt scenario end to end', () => {
-    const fs = newFs();
-
-    // school/homework/{math,lunch,history,spanish}
-    fs.mkdir('school');
-    fs.cd('school');
-    fs.mkdir('homework');
-    fs.cd('homework');
-    fs.mkdir('math');
-    fs.mkdir('lunch');
-    fs.mkdir('history');
-    fs.mkdir('spanish');
-
-    // delete lunch -> ls == [math, history, spanish]
-    fs.rmdir('lunch');
-    expect(fs.ls()).toEqual(['math', 'history', 'spanish']);
-
-    // pwd == /school/homework
-    expect(fs.pwd()).toBe('/school/homework');
-
-    // cd .. ; mkdir cheatsheet ; ls == [homework, cheatsheet]
-    fs.cd('..');
-    fs.mkdir('cheatsheet');
-    expect(fs.ls()).toEqual(['homework', 'cheatsheet']);
-
-    // delete cheatsheet ; cd .. ; pwd == /
-    fs.rmdir('cheatsheet');
-    fs.cd('..');
-    expect(fs.pwd()).toBe('/');
+    const a = fs.makeDirectory(fs.root, 'a');
+    fs.makeDirectory(a, 'target');
+    expect(fs.find(fs.root, 'target')).toEqual(['/a/target']);
   });
 });

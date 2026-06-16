@@ -1,15 +1,20 @@
 /**
- * Public facade for the in-memory filesystem.
+ * Structural core of the in-memory filesystem.
  *
- * `FileSystem` is the single, transport-agnostic surface the rest of the system
- * (Session navigation, web route handlers) depends on. It owns the root, the
- * current working directory, and the tree invariants; it never leaks the
- * internal `Map`. Time and path resolution are injected ({@link Clock},
- * {@link PathResolver}) so the facade stays deterministic and the path semantics
- * stay swappable.
+ * `FileSystem` owns the node tree (its `root`) and exposes **stateless**,
+ * explicit-target operations: every mutating or reading method is told which
+ * directory to act in. It holds **no current-working-directory** — navigation
+ * state lives in {@link Session}. This separation is deliberate: one shared
+ * server-side `FileSystem` (the tree) can back many independent {@link Session}s,
+ * each with its own cwd, which is exactly what the In-Browser File Explorer
+ * extension needs.
+ *
+ * Time and path resolution are injected ({@link Clock}, {@link PathResolver}) so
+ * the core stays deterministic and the path semantics stay swappable
+ * (Dependency Inversion).
  *
  * ### Notation for complexity annotations
- * - `d` — depth of the current working directory
+ * - `d` — depth of the target directory
  * - `k` — number of children in the directory touched
  * - `n` — number of nodes in the subtree searched
  *
@@ -17,7 +22,7 @@
  */
 
 import { SystemClock, type Clock } from './clock.js';
-import { DirectoryNode } from './nodes.js';
+import { DirectoryNode, FileNode, type FileSystemNode } from './nodes.js';
 import { PathResolver } from './path.js';
 
 /**
@@ -32,13 +37,11 @@ export interface FileSystemDeps {
 }
 
 /**
- * In-memory filesystem with a single current working directory.
- *
- * Initial state: a lone root `/`; the cwd points at root.
+ * Stateless, structural filesystem: the node tree plus operations that act on an
+ * explicitly supplied directory. Construct once and share across sessions.
  */
 export class FileSystem {
-  private readonly root: DirectoryNode;
-  private cwd: DirectoryNode;
+  private readonly rootDir: DirectoryNode;
   private readonly clock: Clock;
   private readonly paths: PathResolver;
 
@@ -48,147 +51,167 @@ export class FileSystem {
   public constructor(deps: FileSystemDeps = {}) {
     this.clock = deps.clock ?? new SystemClock();
     this.paths = deps.pathResolver ?? new PathResolver();
-    this.root = new DirectoryNode('/', null, this.clock);
-    this.cwd = this.root;
+    this.rootDir = new DirectoryNode('/', null, this.clock);
     // Fields are consumed by the operation bodies, implemented in the GREEN phase.
-    void this.cwd;
+    void this.rootDir;
     void this.paths;
     throw new Error('not implemented');
   }
 
   /**
-   * Change the current working directory.
+   * The filesystem root `/`. Stable for the lifetime of the instance.
    *
-   * Accepts a direct child name, `.` (no-op), `..` (parent; no-op at root), or
-   * `/` (root).
+   * **Complexity:** O(1).
    *
-   * **Complexity:** O(1) — a single `Map` lookup or parent hop.
-   *
-   * @param target Child name, `.`, `..`, or `/`.
-   * @throws {NotFoundError}      If `target` names a missing child.
-   * @throws {NotADirectoryError} If `target` names a file.
+   * @returns The root {@link DirectoryNode}.
    */
-  public cd(_target: string): void {
+  public get root(): DirectoryNode {
     throw new Error('not implemented');
   }
 
   /**
-   * Absolute path of the current working directory.
+   * Absolute path of any node, by walking parent pointers to the root.
    *
-   * **Complexity:** O(d) — walks parent pointers to the root.
+   * **Complexity:** O(d).
    *
-   * @returns `/` at root, else `/a/b/c` with no trailing slash.
+   * @param node Any node in this tree.
+   * @returns `/` at root, else `/a/b/c` (no trailing slash).
    */
-  public pwd(): string {
+  public pathOf(_node: FileSystemNode): string {
     throw new Error('not implemented');
   }
 
   /**
-   * Create a directory in the current working directory.
+   * Resolve a path to a directory, for navigation. Honours `.`/`..`, absolute
+   * (`/a/b`) and relative paths.
    *
-   * **Complexity:** O(1) — collision check + `Map` insert.
+   * **Complexity:** O(length of path).
    *
+   * @param from Directory to resolve relative paths against.
+   * @param path Target path (`.`, `..`, `/`, child name, or multi-segment).
+   * @returns The resolved {@link DirectoryNode}.
+   * @throws {NotFoundError}      If a segment names a missing entry.
+   * @throws {NotADirectoryError} If a segment names a file.
+   */
+  public resolveDirectory(_from: DirectoryNode, _path: string): DirectoryNode {
+    throw new Error('not implemented');
+  }
+
+  /**
+   * Names of a directory's children, in insertion order.
+   *
+   * **Complexity:** O(k).
+   *
+   * @param dir Directory to list.
+   * @returns Child names; `[]` when empty.
+   */
+  public list(_dir: DirectoryNode): string[] {
+    throw new Error('not implemented');
+  }
+
+  /**
+   * Create a subdirectory.
+   *
+   * **Complexity:** O(1) — name validation + collision check + `Map` insert.
+   *
+   * @param dir  Parent directory.
    * @param name New directory name.
+   * @returns The created {@link DirectoryNode}.
    * @throws {InvalidPathError}   If `name` is empty, contains `/`, or is `.`/`..`.
    * @throws {NameCollisionError} If a child of that name already exists.
    */
-  public mkdir(_name: string): void {
+  public makeDirectory(_dir: DirectoryNode, _name: string): DirectoryNode {
     throw new Error('not implemented');
   }
 
   /**
-   * List the names of the current working directory's children.
+   * Remove a subdirectory (recursively — the node owns its subtree).
    *
-   * **Complexity:** O(k) — materialises child names in insertion order.
+   * **Complexity:** O(1) — lookup + delete; subtree dropped by GC.
    *
-   * @returns Child names; `[]` when empty. Never throws (cwd is always a directory).
-   */
-  public ls(): string[] {
-    throw new Error('not implemented');
-  }
-
-  /**
-   * Remove a directory that is a direct child of the cwd (recursively — the node
-   * owns its subtree; see README tradeoffs).
-   *
-   * **Complexity:** O(1) — `Map` lookup + delete (subtree is dropped by GC).
-   *
+   * @param dir  Parent directory.
    * @param name Child directory name.
    * @throws {NotFoundError}      If no such child exists.
    * @throws {NotADirectoryError} If the child is a file.
    * @throws {RemoveRootError}    If `name` resolves to the root.
    */
-  public rmdir(_name: string): void {
+  public removeDirectory(_dir: DirectoryNode, _name: string): void {
     throw new Error('not implemented');
   }
 
   /**
-   * Create a new empty file in the current working directory.
+   * Create a new empty file.
    *
-   * **Complexity:** O(1) — collision check + `Map` insert.
+   * **Complexity:** O(1).
    *
+   * @param dir  Parent directory.
    * @param name New file name.
+   * @returns The created {@link FileNode}.
    * @throws {InvalidPathError}   If `name` is empty, contains `/`, or is `.`/`..`.
    * @throws {NameCollisionError} If a child of that name already exists.
    */
-  public touch(_name: string): void {
+  public createFile(_dir: DirectoryNode, _name: string): FileNode {
     throw new Error('not implemented');
   }
 
   /**
-   * Replace the contents of an existing file in the cwd.
+   * Replace the contents of an existing file.
    *
    * **Complexity:** O(1) lookup; O(m) to store content of length `m`.
    *
+   * @param dir     Parent directory.
    * @param name    File name.
    * @param content New content.
    * @throws {NotFoundError}     If no such child exists.
    * @throws {IsADirectoryError} If the child is a directory.
    */
-  public write(_name: string, _content: string): void {
+  public writeFile(_dir: DirectoryNode, _name: string, _content: string): void {
     throw new Error('not implemented');
   }
 
   /**
-   * Read the contents of a file in the cwd.
+   * Read the contents of a file.
    *
-   * **Complexity:** O(1) — `Map` lookup + content reference.
+   * **Complexity:** O(1).
    *
+   * @param dir  Parent directory.
    * @param name File name.
-   * @returns The file's string content.
+   * @returns The file's content.
    * @throws {NotFoundError}     If no such child exists.
    * @throws {IsADirectoryError} If the child is a directory.
    */
-  public read(_name: string): string {
+  public readFile(_dir: DirectoryNode, _name: string): string {
     throw new Error('not implemented');
   }
 
   /**
-   * Rename/move a file within the current working directory.
+   * Rename/move a file within the same directory.
    *
-   * **Complexity:** O(1) — collision check + delete + re-insert under new key.
+   * **Complexity:** O(1).
    *
+   * @param dir         Parent directory.
    * @param source      Existing file name.
-   * @param destination New file name (same directory).
+   * @param destination New file name.
    * @throws {NotFoundError}      If `source` does not exist.
    * @throws {IsADirectoryError}  If `source` is a directory (files only, per scope).
    * @throws {InvalidPathError}   If `destination` is empty, contains `/`, or is `.`/`..`.
    * @throws {NameCollisionError} If `destination` already exists.
    */
-  public mv(_source: string, _destination: string): void {
+  public move(_dir: DirectoryNode, _source: string, _destination: string): void {
     throw new Error('not implemented');
   }
 
   /**
-   * Find every node in the cwd's subtree whose name matches exactly, each with
-   * its absolute path.
+   * Find every node in a directory's subtree whose name matches exactly, each
+   * with its absolute path.
    *
-   * **Complexity:** O(n) — DFS over the subtree, visiting every node.
+   * **Complexity:** O(n) — DFS over the subtree.
    *
+   * @param dir  Root of the search.
    * @param name Exact name to match.
-   * @returns Absolute paths of all matches (in DFS pre-order); `[]` if none.
+   * @returns Absolute paths of all matches (DFS pre-order); `[]` if none.
    */
-  public find(_name: string): string[] {
+  public find(_dir: DirectoryNode, _name: string): string[] {
     throw new Error('not implemented');
   }
 }
