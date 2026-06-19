@@ -8,7 +8,7 @@ import {
   NotAChildError,
   NotFoundError,
   RemoveRootError,
-} from '../../src/fs/errors.js';
+} from '../../src/fs/errors';
 
 describe('error hierarchy', () => {
   const cases = [

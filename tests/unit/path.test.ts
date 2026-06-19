@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { PathResolver } from '../../src/fs/path.js';
-import { DirectoryNode, FileNode } from '../../src/fs/nodes.js';
-import { NotADirectoryError } from '../../src/fs/errors.js';
-import { FixedClock } from '../support/fixed-clock.js';
+import { PathResolver } from '../../src/fs/path';
+import { DirectoryNode, FileNode } from '../../src/fs/nodes';
+import { NotADirectoryError } from '../../src/fs/errors';
+import { FixedClock } from '../support/fixed-clock';
 
 describe('PathResolver', () => {
   let paths: PathResolver;

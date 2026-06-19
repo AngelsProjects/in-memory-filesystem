@@ -18,11 +18,11 @@ export function Breadcrumb({
         const isLast = i === crumbs.length - 1;
         return (
           <Fragment key={c.path}>
-            {i > 0 && <span className="crumb-sep" aria-hidden="true">/</span>}
+            {i > 1 && <span className="crumb-sep" aria-hidden="true">/</span>}
             <button
               type="button"
               className={`crumb${isLast ? ' current' : ''}`}
-              onClick={() => onNavigate(c.path)}
+              onClick={() => { onNavigate(c.path); }}
               aria-current={isLast ? 'page' : undefined}
             >
               {c.name}

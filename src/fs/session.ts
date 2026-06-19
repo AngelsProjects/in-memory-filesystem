@@ -13,8 +13,8 @@
  * @module
  */
 
-import type { FileSystem } from './file-system.js';
-import type { DirectoryNode } from './nodes.js';
+import type { FileSystem } from './file-system';
+import type { DirectoryNode } from './nodes';
 
 /**
  * A single user's view of a {@link FileSystem}: a current working directory plus

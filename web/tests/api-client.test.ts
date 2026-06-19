@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fsApi, FsApiError } from '../lib/api-client.js';
+import { fsApi, FsApiError } from '../lib/api-client';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -7,7 +7,7 @@ function mockFetch(status: number, body: unknown) {
   vi.stubGlobal(
     'fetch',
     vi.fn(
-      async () =>
+      () =>
         new Response(JSON.stringify(body), {
           status,
           headers: { 'content-type': 'application/json' },

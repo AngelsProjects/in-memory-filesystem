@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { FileSystem } from '../../src/fs/file-system.js';
-import { DirectoryNode, FileNode } from '../../src/fs/nodes.js';
+import { FileSystem } from '../../src/fs/file-system';
+import { DirectoryNode, FileNode } from '../../src/fs/nodes';
 import {
   InvalidPathError,
   IsADirectoryError,
@@ -8,8 +8,8 @@ import {
   NotADirectoryError,
   NotFoundError,
   RemoveRootError,
-} from '../../src/fs/errors.js';
-import { FixedClock } from '../support/fixed-clock.js';
+} from '../../src/fs/errors';
+import { FixedClock } from '../support/fixed-clock';
 
 /**
  * Structural, stateless filesystem tests. Every operation is given an explicit
@@ -92,13 +92,13 @@ describe('resolveDirectory', () => {
 
   it('throws NotFoundError for a missing segment', () => {
     const fs = newFs();
-    expect(() => fs.resolveDirectory(fs.root, 'nope')).toThrow(NotFoundError);
+    expect(() => { fs.resolveDirectory(fs.root, 'nope'); }).toThrow(NotFoundError);
   });
 
   it('throws NotADirectoryError when a segment is a file', () => {
     const fs = newFs();
     fs.createFile(fs.root, 'file');
-    expect(() => fs.resolveDirectory(fs.root, 'file')).toThrow(NotADirectoryError);
+    expect(() => { fs.resolveDirectory(fs.root, 'file'); }).toThrow(NotADirectoryError);
   });
 });
 
@@ -123,12 +123,12 @@ describe('makeDirectory', () => {
   it('throws NameCollisionError on an existing name', () => {
     const fs = newFs();
     fs.makeDirectory(fs.root, 'a');
-    expect(() => fs.makeDirectory(fs.root, 'a')).toThrow(NameCollisionError);
+    expect(() => { fs.makeDirectory(fs.root, 'a'); }).toThrow(NameCollisionError);
   });
 
   it.each(['', '/', '.', '..', 'a/b'])('throws InvalidPathError for %j', (name) => {
     const fs = newFs();
-    expect(() => fs.makeDirectory(fs.root, name)).toThrow(InvalidPathError);
+    expect(() => { fs.makeDirectory(fs.root, name); }).toThrow(InvalidPathError);
   });
 });
 
@@ -142,18 +142,18 @@ describe('removeDirectory', () => {
 
   it('throws NotFoundError when not a child', () => {
     const fs = newFs();
-    expect(() => fs.removeDirectory(fs.root, 'nope')).toThrow(NotFoundError);
+    expect(() => { fs.removeDirectory(fs.root, 'nope'); }).toThrow(NotFoundError);
   });
 
   it('throws NotADirectoryError when the child is a file', () => {
     const fs = newFs();
     fs.createFile(fs.root, 'file');
-    expect(() => fs.removeDirectory(fs.root, 'file')).toThrow(NotADirectoryError);
+    expect(() => { fs.removeDirectory(fs.root, 'file'); }).toThrow(NotADirectoryError);
   });
 
   it('throws RemoveRootError when targeting root', () => {
     const fs = newFs();
-    expect(() => fs.removeDirectory(fs.root, '/')).toThrow(RemoveRootError);
+    expect(() => { fs.removeDirectory(fs.root, '/'); }).toThrow(RemoveRootError);
   });
 });
 
@@ -168,12 +168,12 @@ describe('createFile / writeFile / readFile', () => {
   it('throws NameCollisionError on duplicate create', () => {
     const fs = newFs();
     fs.createFile(fs.root, 'a.txt');
-    expect(() => fs.createFile(fs.root, 'a.txt')).toThrow(NameCollisionError);
+    expect(() => { fs.createFile(fs.root, 'a.txt'); }).toThrow(NameCollisionError);
   });
 
   it.each(['', '/', '.', '..', 'a/b'])('createFile throws InvalidPathError for %j', (name) => {
     const fs = newFs();
-    expect(() => fs.createFile(fs.root, name)).toThrow(InvalidPathError);
+    expect(() => { fs.createFile(fs.root, name); }).toThrow(InvalidPathError);
   });
 
   it('writes then reads back', () => {
@@ -185,24 +185,24 @@ describe('createFile / writeFile / readFile', () => {
 
   it('writeFile throws NotFoundError when missing', () => {
     const fs = newFs();
-    expect(() => fs.writeFile(fs.root, 'nope', 'x')).toThrow(NotFoundError);
+    expect(() => { fs.writeFile(fs.root, 'nope', 'x'); }).toThrow(NotFoundError);
   });
 
   it('writeFile throws IsADirectoryError on a directory', () => {
     const fs = newFs();
     fs.makeDirectory(fs.root, 'd');
-    expect(() => fs.writeFile(fs.root, 'd', 'x')).toThrow(IsADirectoryError);
+    expect(() => { fs.writeFile(fs.root, 'd', 'x'); }).toThrow(IsADirectoryError);
   });
 
   it('readFile throws NotFoundError when missing', () => {
     const fs = newFs();
-    expect(() => fs.readFile(fs.root, 'nope')).toThrow(NotFoundError);
+    expect(() => { fs.readFile(fs.root, 'nope'); }).toThrow(NotFoundError);
   });
 
   it('readFile throws IsADirectoryError on a directory', () => {
     const fs = newFs();
     fs.makeDirectory(fs.root, 'd');
-    expect(() => fs.readFile(fs.root, 'd')).toThrow(IsADirectoryError);
+    expect(() => { fs.readFile(fs.root, 'd'); }).toThrow(IsADirectoryError);
   });
 });
 
@@ -218,33 +218,33 @@ describe('move', () => {
 
   it('throws NotFoundError when source is missing', () => {
     const fs = newFs();
-    expect(() => fs.move(fs.root, 'nope', 'x')).toThrow(NotFoundError);
+    expect(() => { fs.move(fs.root, 'nope', 'x'); }).toThrow(NotFoundError);
   });
 
   it('throws NameCollisionError when destination exists', () => {
     const fs = newFs();
     fs.createFile(fs.root, 'a.txt');
     fs.createFile(fs.root, 'b.txt');
-    expect(() => fs.move(fs.root, 'a.txt', 'b.txt')).toThrow(NameCollisionError);
+    expect(() => { fs.move(fs.root, 'a.txt', 'b.txt'); }).toThrow(NameCollisionError);
   });
 
   it('throws IsADirectoryError when source is a directory', () => {
     const fs = newFs();
     fs.makeDirectory(fs.root, 'd');
-    expect(() => fs.move(fs.root, 'd', 'e')).toThrow(IsADirectoryError);
+    expect(() => { fs.move(fs.root, 'd', 'e'); }).toThrow(IsADirectoryError);
   });
 
   it.each(['', '/', '.', '..', 'a/b'])('throws InvalidPathError for destination %j', (dest) => {
     const fs = newFs();
     fs.createFile(fs.root, 'a.txt');
-    expect(() => fs.move(fs.root, 'a.txt', dest)).toThrow(InvalidPathError);
+    expect(() => { fs.move(fs.root, 'a.txt', dest); }).toThrow(InvalidPathError);
   });
 
   it('collision guard fires before source removal — source still present after NameCollisionError', () => {
     const fs = newFs();
     fs.createFile(fs.root, 'a.txt');
     fs.createFile(fs.root, 'b.txt');
-    expect(() => fs.move(fs.root, 'a.txt', 'b.txt')).toThrow(NameCollisionError);
+    expect(() => { fs.move(fs.root, 'a.txt', 'b.txt'); }).toThrow(NameCollisionError);
     // source must still exist — data-loss guard
     expect(fs.list(fs.root)).toContain('a.txt');
     expect(fs.list(fs.root)).toContain('b.txt');

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { breadcrumbs, joinPath, parentOf } from '../lib/path-display.js';
+import { breadcrumbs, joinPath, parentOf } from '../lib/path-display';
 
 describe('path-display', () => {
   it('breadcrumbs("/") -> [{name:"/",path:"/"}]', () => {

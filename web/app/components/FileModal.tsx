@@ -84,7 +84,7 @@ export function FileModal({ path, onClose, onError }: FileModalProps) {
       .catch((err: unknown) => {
         onError(err instanceof FsApiError ? err.message : 'Failed to write file');
       })
-      .finally(() => setSaving(false));
+      .finally(() => { setSaving(false); });
   }
 
   const dirty = content !== null && draft !== content;
@@ -97,7 +97,7 @@ export function FileModal({ path, onClose, onError }: FileModalProps) {
         aria-modal="true"
         aria-label={`File ${path}`}
         onKeyDown={onKeyDown}
-        onMouseDown={(e) => e.stopPropagation()}
+        onMouseDown={(e) => { e.stopPropagation(); }}
       >
         <header>
           <span className="glyph" aria-hidden="true">
@@ -115,7 +115,7 @@ export function FileModal({ path, onClose, onError }: FileModalProps) {
           <textarea
             ref={textareaRef}
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) => { setDraft(e.target.value); }}
             spellCheck={false}
             aria-label="File contents"
           />

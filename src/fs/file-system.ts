@@ -21,7 +21,7 @@
  * @module
  */
 
-import { SystemClock, type Clock } from './clock.js';
+import { SystemClock, type Clock } from './clock';
 import {
   InvalidPathError,
   IsADirectoryError,
@@ -29,9 +29,9 @@ import {
   NotADirectoryError,
   NotFoundError,
   RemoveRootError,
-} from './errors.js';
-import { DirectoryNode, FileNode, type FileSystemNode } from './nodes.js';
-import { PathResolver } from './path.js';
+} from './errors';
+import { DirectoryNode, FileNode, type FileSystemNode } from './nodes';
+import { PathResolver } from './path';
 
 /**
  * Optional dependencies for {@link FileSystem}. Defaults wire the production

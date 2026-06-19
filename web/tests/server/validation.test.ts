@@ -6,7 +6,7 @@ import {
   mvSchema,
   pathQuerySchema,
   findQuerySchema,
-} from '../../lib/server/validation.js';
+} from '../../lib/server/validation';
 
 describe('validation schemas', () => {
   it('mkdirSchema accepts {path}', () => {

@@ -23,10 +23,10 @@ export function Toolbar({
 
   return (
     <div className="toolbar">
-      <button type="button" className="btn btn-accent" onClick={() => prompt('file', onNewFile)}>
+      <button type="button" className="btn btn-accent" onClick={() => { prompt('file', onNewFile); }}>
         <span className="glyph">+</span> File
       </button>
-      <button type="button" className="btn btn-accent" onClick={() => prompt('directory', onNewDir)}>
+      <button type="button" className="btn btn-accent" onClick={() => { prompt('directory', onNewDir); }}>
         <span className="glyph">+</span> Dir
       </button>
 
@@ -51,7 +51,7 @@ export function Toolbar({
         <input
           id="find-input"
           value={findName}
-          onChange={(e) => setFindName(e.target.value)}
+          onChange={(e) => { setFindName(e.target.value); }}
           placeholder="find name…"
           autoComplete="off"
         />

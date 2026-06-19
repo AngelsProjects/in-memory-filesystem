@@ -1,17 +1,9 @@
 /**
  * E2E tests for the In-Browser File Explorer.
  *
- * The seeded tree is:
- *   /
- *   ├── school/
- *   │   ├── homework/
- *   │   │   └── math.txt
- *   │   └── notes.txt
- *   └── docs/
- *       └── math.txt
- *
- * The server resets state only on restart, so tests that create/delete nodes
- * use unique names (prefixed with the test title slug) to stay independent.
+ * Each test suite calls POST /api/fs/reset (via global-setup or beforeEach)
+ * so the filesystem starts with only root '/'. Tests that need specific
+ * structure create it inline, keeping them independent of each other.
  */
 
 import { test, expect, type Page, type Dialog } from '@playwright/test';
@@ -43,9 +35,25 @@ async function waitForEntryGone(page: Page, name: string) {
 }
 
 /** Return the current URL ?path= value. */
-async function currentPath(page: Page): Promise<string> {
+function currentPath(page: Page): string {
   const url = new URL(page.url());
   return url.searchParams.get('path') ?? '/';
+}
+
+/** Create a directory via the UI from root and return once it's visible. */
+async function createDir(page: Page, name: string) {
+  const dlg = acceptNextDialog(page, name);
+  await page.locator('button', { hasText: '+ Dir' }).click();
+  await dlg;
+  await waitForEntry(page, name);
+}
+
+/** Create a file via the UI from the current directory and return once it's visible. */
+async function createFile(page: Page, name: string) {
+  const dlg = acceptNextDialog(page, name);
+  await page.locator('button', { hasText: '+ File' }).click();
+  await dlg;
+  await waitForEntry(page, name);
 }
 
 // ---------------------------------------------------------------------------
@@ -54,8 +62,10 @@ async function currentPath(page: Page): Promise<string> {
 
 test.describe('File Explorer E2E', () => {
   test.beforeEach(async ({ page }) => {
+    // Reset filesystem to clean state (root only) before each test.
     await page.goto('/');
-    // Wait until the listing renders (seeded tree has school/ at root)
+    await page.request.post('/api/fs/reset');
+    await page.reload();
     await expect(page.locator('.listing')).toBeVisible({ timeout: 10_000 });
   });
 
@@ -64,19 +74,24 @@ test.describe('File Explorer E2E', () => {
   // -------------------------------------------------------------------------
 
   test('navigate into subdirectory via breadcrumb and listing double-click', async ({ page }) => {
+    // Create a directory to navigate into
+    await createDir(page, 'school');
+
     // Double-click school/ entry in the listing
     await page.locator('.listing .name', { hasText: 'school' }).dblclick();
     await expect(page).toHaveURL(/path=%2Fschool/);
 
-    // Breadcrumb should show root + school
+    // Breadcrumb should show root + school (2 buttons, no duplicate /)
     const crumbs = page.locator('.crumbs button');
     await expect(crumbs).toHaveCount(2);
+    await expect(crumbs.nth(0)).toHaveText('/');
     await expect(crumbs.nth(1)).toHaveText('school');
 
-    // homework/ should be visible in the listing
+    // Create a subdir inside school
+    await createDir(page, 'homework');
     await waitForEntry(page, 'homework');
 
-    // Navigate deeper via breadcrumb click on root
+    // Navigate back to root via breadcrumb
     await crumbs.nth(0).click();
     await expect(page).toHaveURL(/path=%2F|^\//);
     await waitForEntry(page, 'school');
@@ -88,10 +103,7 @@ test.describe('File Explorer E2E', () => {
 
   test('create a new directory and verify it appears in listing', async ({ page }) => {
     const dirName = 'e2e-newdir-1';
-    const dialogReady = acceptNextDialog(page, dirName);
-    await page.locator('button', { hasText: '+ Dir' }).click();
-    await dialogReady;
-    await waitForEntry(page, dirName);
+    await createDir(page, dirName);
   });
 
   // -------------------------------------------------------------------------
@@ -101,11 +113,7 @@ test.describe('File Explorer E2E', () => {
   test('create a file, write content, read it back via viewer modal', async ({ page }) => {
     const fileName = 'e2e-note.txt';
 
-    // Create the file
-    const dialogReady = acceptNextDialog(page, fileName);
-    await page.locator('button', { hasText: '+ File' }).click();
-    await dialogReady;
-    await waitForEntry(page, fileName);
+    await createFile(page, fileName);
 
     // Open it — click the name span (activates file)
     await page.locator('.listing .name', { hasText: fileName }).click();
@@ -138,11 +146,7 @@ test.describe('File Explorer E2E', () => {
     const src = 'e2e-rename-src.txt';
     const dst = 'e2e-renamed-dst.txt';
 
-    // Create source file
-    const createDialog = acceptNextDialog(page, src);
-    await page.locator('button', { hasText: '+ File' }).click();
-    await createDialog;
-    await waitForEntry(page, src);
+    await createFile(page, src);
 
     // Click rename button on that entry
     const row = page.locator('.row', { has: page.locator('.name', { hasText: src }) });
@@ -161,11 +165,7 @@ test.describe('File Explorer E2E', () => {
   test('delete a file and verify it is gone from listing', async ({ page }) => {
     const name = 'e2e-del-file.txt';
 
-    // Create
-    const dlg = acceptNextDialog(page, name);
-    await page.locator('button', { hasText: '+ File' }).click();
-    await dlg;
-    await waitForEntry(page, name);
+    await createFile(page, name);
 
     // Delete
     const row = page.locator('.row', { has: page.locator('.name', { hasText: name }) });
@@ -180,11 +180,7 @@ test.describe('File Explorer E2E', () => {
   test('delete a directory and verify it is gone from listing', async ({ page }) => {
     const name = 'e2e-del-dir';
 
-    // Create
-    const dlg = acceptNextDialog(page, name);
-    await page.locator('button', { hasText: '+ Dir' }).click();
-    await dlg;
-    await waitForEntry(page, name);
+    await createDir(page, name);
 
     // Delete
     const row = page.locator('.row', { has: page.locator('.name', { hasText: name }) });
@@ -196,11 +192,30 @@ test.describe('File Explorer E2E', () => {
   // Find
   // -------------------------------------------------------------------------
 
-  test('find box: search math.txt under /, confirms 2 results as clickable paths', async ({
+  test('find box: search for a name under /, confirms 2 results as clickable paths', async ({
     page,
   }) => {
+    // Build a tree with two files of the same name in different directories.
+    await createDir(page, 'alpha');
+    await page.locator('.listing .name', { hasText: 'alpha' }).dblclick();
+    await expect(page).toHaveURL(/path=%2Falpha/);
+    await createFile(page, 'target.txt');
+
+    // Navigate back to root
+    await page.locator('.crumbs button').first().click();
+    await expect(page).toHaveURL(/path=%2F|^\//);
+
+    await createDir(page, 'beta');
+    await page.locator('.listing .name', { hasText: 'beta' }).dblclick();
+    await expect(page).toHaveURL(/path=%2Fbeta/);
+    await createFile(page, 'target.txt');
+
+    // Go back to root to run find
+    await page.locator('.crumbs button').first().click();
+    await expect(page).toHaveURL(/path=%2F|^\//);
+
     // Type in the find box and submit
-    await page.locator('#find-input').fill('math.txt');
+    await page.locator('#find-input').fill('target.txt');
     await page.locator('button[type="submit"]', { hasText: 'find' }).click();
 
     // Results panel should appear with exactly 2 matches
@@ -209,23 +224,23 @@ test.describe('File Explorer E2E', () => {
     const items = results.locator('li button');
     await expect(items).toHaveCount(2);
 
-    // Each result should be a non-empty path string
+    // Each result should contain the file name
     const first = await items.nth(0).textContent();
     const second = await items.nth(1).textContent();
-    expect(first).toMatch(/math\.txt/);
-    expect(second).toMatch(/math\.txt/);
+    expect(first).toMatch(/target\.txt/);
+    expect(second).toMatch(/target\.txt/);
 
-    // Clicking a result navigates to its parent directory (school/homework or docs)
+    // Clicking a result navigates to its parent directory (alpha or beta)
     await items.nth(0).click();
     await page.waitForURL(
       (url) => {
         const p = url.searchParams.get('path') ?? '/';
-        return p === '/school/homework' || p === '/docs';
+        return p === '/alpha' || p === '/beta';
       },
       { timeout: 5000 },
     );
-    const path = await currentPath(page);
-    expect(path).toMatch(/^\/(?:school\/homework|docs)$/);
+    const path = currentPath(page);
+    expect(path).toMatch(/^\/(?:alpha|beta)$/);
   });
 
   // -------------------------------------------------------------------------
@@ -245,10 +260,7 @@ test.describe('File Explorer E2E', () => {
     });
 
     // Create first
-    const d1 = acceptNextDialog(page, name);
-    await page.locator('button', { hasText: '+ Dir' }).click();
-    await d1;
-    await waitForEntry(page, name);
+    await createDir(page, name);
 
     // Count entries before duplicate attempt
     const before = await page.locator('.listing .row').count();
@@ -258,17 +270,19 @@ test.describe('File Explorer E2E', () => {
     await page.locator('button', { hasText: '+ Dir' }).click();
     await d2;
 
-    // Error banner should appear (.banner is the app's error div, not Next.js's route announcer)
+    // Error banner should appear
     const banner = page.locator('.banner');
     await expect(banner).toBeVisible({ timeout: 5000 });
 
     // Listing count must be same (optimistic add reverted)
     await expect(page.locator('.listing .row')).toHaveCount(before, { timeout: 5000 });
 
-    // Verify the server returned NAME_COLLISION (409) for the duplicate.
-    // This guards against a regression where NameCollisionError instanceof check fails.
+    // Verify server returned NAME_COLLISION (409) for the duplicate.
     const dupResponse = mkdirResponses.at(-1);
-    expect(dupResponse?.status, `Expected 409 but got ${dupResponse?.status}; body: ${dupResponse?.body}`).toBe(409);
+    expect(
+      dupResponse?.status,
+      `Expected 409 but got ${String(dupResponse?.status)}; body: ${String(dupResponse?.body)}`,
+    ).toBe(409);
   });
 
   test('navigate to non-existent path is handled gracefully (no crash)', async ({ page }) => {

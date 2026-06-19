@@ -1,4 +1,4 @@
-import type { Clock } from '../../src/fs/clock.js';
+import type { Clock } from '../../src/fs/clock';
 
 /**
  * Deterministic {@link Clock} for tests. Starts at a fixed epoch and advances by

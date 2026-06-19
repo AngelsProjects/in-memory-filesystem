@@ -23,8 +23,8 @@
  * @module
  */
 
-import type { Clock } from './clock.js';
-import { NameCollisionError, NotFoundError } from './errors.js';
+import type { Clock } from './clock';
+import { NameCollisionError, NotFoundError } from './errors';
 
 /** Has a name and a parent directory (root's parent is `null`). */
 export interface Named {

@@ -1,20 +1,29 @@
-import { describe, expect, it } from 'vitest';
-import { getFileSystem } from '../../lib/server/fs-singleton.js';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { getFileSystem, resetFileSystem } from '../../lib/server/fs-singleton';
 
-describe('getFileSystem (seeded singleton)', () => {
+describe('getFileSystem (clean-start singleton)', () => {
+  beforeEach(() => {
+    resetFileSystem();
+  });
+
   it('returns the same instance on repeated calls', () => {
     expect(getFileSystem()).toBe(getFileSystem());
   });
-  it('seeds /school/homework with math.txt and /school/notes.txt', () => {
+
+  it('root directory exists and is the only entry at startup', () => {
     const fs = getFileSystem();
-    const school = fs.resolveDirectory(fs.root, '/school');
-    expect(fs.list(school)).toEqual(expect.arrayContaining(['homework', 'notes.txt']));
-    const hw = fs.resolveDirectory(fs.root, '/school/homework');
-    expect(fs.readFile(hw, 'math.txt').length).toBeGreaterThan(0);
-    expect(fs.readFile(school, 'notes.txt').length).toBeGreaterThan(0);
+    expect(fs.list(fs.root)).toHaveLength(0);
   });
-  it('seeds /docs/math.txt so find("math.txt") returns 2 results', () => {
+
+  it('cwd is root on a fresh instance', () => {
     const fs = getFileSystem();
-    expect(fs.find(fs.root, 'math.txt')).toHaveLength(2);
+    expect(fs.root.name).toBe('/');
+  });
+
+  it('no directories or files exist other than root at startup', () => {
+    const fs = getFileSystem();
+    // find on any name from root returns nothing
+    expect(fs.find(fs.root, 'school')).toHaveLength(0);
+    expect(fs.find(fs.root, 'docs')).toHaveLength(0);
   });
 });

@@ -43,8 +43,8 @@
 
 ```ts
 import { describe, expect, it } from 'vitest';
-import { FileSystem } from '../../src/fs/file-system.js';
-import { IsADirectoryError, NotFoundError } from '../../src/fs/errors.js';
+import { FileSystem } from '../../src/fs/file-system';
+import { IsADirectoryError, NotFoundError } from '../../src/fs/errors';
 
 describe('FileSystem.removeFile', () => {
   it('removes an existing file from its directory', () => {
@@ -329,7 +329,7 @@ import {
   InvalidPathError, IsADirectoryError, NameCollisionError, NotADirectoryError,
   NotFoundError, RemoveRootError, NotAChildError,
 } from '@core/errors';
-import { toResponse } from '../../lib/server/error-response.js';
+import { toResponse } from '../../lib/server/error-response';
 
 async function read(res: Response) {
   return { status: res.status, body: (await res.json()) as { error: { code: string } } };
@@ -438,7 +438,7 @@ git commit -m "feat(web): single FileSystemError -> HTTP mapper"
 import { describe, expect, it } from 'vitest';
 import { FileSystem } from '@core/file-system';
 import { InvalidPathError } from '@core/errors';
-import { parentAndLeaf } from '../../lib/server/path-ops.js';
+import { parentAndLeaf } from '../../lib/server/path-ops';
 
 describe('parentAndLeaf', () => {
   it('splits /a/b/c into parent dir /a/b and leaf c', () => {
@@ -548,7 +548,7 @@ git commit -m "feat(web): parentAndLeaf path splitting via PathResolver reuse"
 
 ```ts
 import { describe, expect, it } from 'vitest';
-import { mkdirSchema, writeSchema, mvSchema, pathQuerySchema, findQuerySchema } from '../../lib/server/validation.js';
+import { mkdirSchema, writeSchema, mvSchema, pathQuerySchema, findQuerySchema } from '../../lib/server/validation';
 
 describe('validation schemas', () => {
   it('mkdirSchema accepts {path}', () => {
@@ -639,7 +639,7 @@ git commit -m "feat(web): zod schemas incl. mv destination boundary regex"
 
 ```ts
 import { describe, expect, it } from 'vitest';
-import { getFileSystem } from '../../lib/server/fs-singleton.js';
+import { getFileSystem } from '../../lib/server/fs-singleton';
 
 describe('getFileSystem (seeded singleton)', () => {
   it('returns the same instance on repeated calls', () => {
@@ -743,8 +743,8 @@ Handlers contain the request→core glue so route files stay one-liners and the 
 
 ```ts
 import { beforeEach, describe, expect, it } from 'vitest';
-import { getFileSystem } from '../../lib/server/fs-singleton.js';
-import * as h from '../../lib/server/handlers.js';
+import { getFileSystem } from '../../lib/server/fs-singleton';
+import * as h from '../../lib/server/handlers';
 
 async function body<T>(res: Response): Promise<T> {
   return (await res.json()) as T;
@@ -840,10 +840,10 @@ Expected: FAIL — module not found.
 ```ts
 import { NextResponse } from 'next/server';
 import type { DirectoryNode } from '@core/nodes';
-import { getFileSystem } from './fs-singleton.js';
-import { parentAndLeaf } from './path-ops.js';
-import { toResponse } from './error-response.js';
-import type { Entry } from '../types.js';
+import { getFileSystem } from './fs-singleton';
+import { parentAndLeaf } from './path-ops';
+import { toResponse } from './error-response';
+import type { Entry } from '../types';
 
 function entriesOf(dir: DirectoryNode): Entry[] {
   const fs = getFileSystem();
@@ -1011,9 +1011,9 @@ Thin route files parse/validate input and delegate to Task 8 handlers. zod failu
 
 ```ts
 import { describe, expect, it } from 'vitest';
-import { POST as mkdir } from '../../app/api/fs/mkdir/route.js';
-import { POST as mv } from '../../app/api/fs/mv/route.js';
-import { GET as ls } from '../../app/api/fs/ls/route.js';
+import { POST as mkdir } from '../../app/api/fs/mkdir/route';
+import { POST as mv } from '../../app/api/fs/mv/route';
+import { GET as ls } from '../../app/api/fs/ls/route';
 
 function jsonReq(url: string, bodyObj: unknown): Request {
   return new Request(url, { method: 'POST', body: JSON.stringify(bodyObj), headers: { 'content-type': 'application/json' } });
@@ -1072,9 +1072,9 @@ export function validationResponse(error: ZodError): NextResponse {
 
 ```ts
 import type { NextRequest } from 'next/server';
-import { handleLs } from '../../../../lib/server/handlers.js';
-import { pathQuerySchema } from '../../../../lib/server/validation.js';
-import { validationResponse } from '../../../../lib/server/validation-response.js';
+import { handleLs } from '../../../../lib/server/handlers';
+import { pathQuerySchema } from '../../../../lib/server/validation';
+import { validationResponse } from '../../../../lib/server/validation-response';
 
 export function GET(request: NextRequest) {
   const parsed = pathQuerySchema.safeParse({ path: request.nextUrl.searchParams.get('path') ?? undefined });
@@ -1087,9 +1087,9 @@ export function GET(request: NextRequest) {
 
 ```ts
 import type { NextRequest } from 'next/server';
-import { handleRead } from '../../../../lib/server/handlers.js';
-import { pathQuerySchema } from '../../../../lib/server/validation.js';
-import { validationResponse } from '../../../../lib/server/validation-response.js';
+import { handleRead } from '../../../../lib/server/handlers';
+import { pathQuerySchema } from '../../../../lib/server/validation';
+import { validationResponse } from '../../../../lib/server/validation-response';
 
 export function GET(request: NextRequest) {
   const parsed = pathQuerySchema.safeParse({ path: request.nextUrl.searchParams.get('path') ?? undefined });
@@ -1102,9 +1102,9 @@ export function GET(request: NextRequest) {
 
 ```ts
 import type { NextRequest } from 'next/server';
-import { handleFind } from '../../../../lib/server/handlers.js';
-import { findQuerySchema } from '../../../../lib/server/validation.js';
-import { validationResponse } from '../../../../lib/server/validation-response.js';
+import { handleFind } from '../../../../lib/server/handlers';
+import { findQuerySchema } from '../../../../lib/server/validation';
+import { validationResponse } from '../../../../lib/server/validation-response';
 
 export function GET(request: NextRequest) {
   const sp = request.nextUrl.searchParams;
@@ -1117,9 +1117,9 @@ export function GET(request: NextRequest) {
 `web/app/api/fs/mkdir/route.ts`:
 
 ```ts
-import { handleMkdir } from '../../../../lib/server/handlers.js';
-import { mkdirSchema } from '../../../../lib/server/validation.js';
-import { validationResponse } from '../../../../lib/server/validation-response.js';
+import { handleMkdir } from '../../../../lib/server/handlers';
+import { mkdirSchema } from '../../../../lib/server/validation';
+import { validationResponse } from '../../../../lib/server/validation-response';
 
 export async function POST(request: Request) {
   const parsed = mkdirSchema.safeParse(await request.json().catch(() => null));
@@ -1131,9 +1131,9 @@ export async function POST(request: Request) {
 `web/app/api/fs/touch/route.ts`:
 
 ```ts
-import { handleTouch } from '../../../../lib/server/handlers.js';
-import { touchSchema } from '../../../../lib/server/validation.js';
-import { validationResponse } from '../../../../lib/server/validation-response.js';
+import { handleTouch } from '../../../../lib/server/handlers';
+import { touchSchema } from '../../../../lib/server/validation';
+import { validationResponse } from '../../../../lib/server/validation-response';
 
 export async function POST(request: Request) {
   const parsed = touchSchema.safeParse(await request.json().catch(() => null));
@@ -1145,9 +1145,9 @@ export async function POST(request: Request) {
 `web/app/api/fs/write/route.ts`:
 
 ```ts
-import { handleWrite } from '../../../../lib/server/handlers.js';
-import { writeSchema } from '../../../../lib/server/validation.js';
-import { validationResponse } from '../../../../lib/server/validation-response.js';
+import { handleWrite } from '../../../../lib/server/handlers';
+import { writeSchema } from '../../../../lib/server/validation';
+import { validationResponse } from '../../../../lib/server/validation-response';
 
 export async function POST(request: Request) {
   const parsed = writeSchema.safeParse(await request.json().catch(() => null));
@@ -1159,9 +1159,9 @@ export async function POST(request: Request) {
 `web/app/api/fs/mv/route.ts`:
 
 ```ts
-import { handleMv } from '../../../../lib/server/handlers.js';
-import { mvSchema } from '../../../../lib/server/validation.js';
-import { validationResponse } from '../../../../lib/server/validation-response.js';
+import { handleMv } from '../../../../lib/server/handlers';
+import { mvSchema } from '../../../../lib/server/validation';
+import { validationResponse } from '../../../../lib/server/validation-response';
 
 export async function POST(request: Request) {
   const parsed = mvSchema.safeParse(await request.json().catch(() => null));
@@ -1174,9 +1174,9 @@ export async function POST(request: Request) {
 
 ```ts
 import type { NextRequest } from 'next/server';
-import { handleRmdir } from '../../../../lib/server/handlers.js';
-import { pathQuerySchema } from '../../../../lib/server/validation.js';
-import { validationResponse } from '../../../../lib/server/validation-response.js';
+import { handleRmdir } from '../../../../lib/server/handlers';
+import { pathQuerySchema } from '../../../../lib/server/validation';
+import { validationResponse } from '../../../../lib/server/validation-response';
 
 export function DELETE(request: NextRequest) {
   const parsed = pathQuerySchema.safeParse({ path: request.nextUrl.searchParams.get('path') ?? undefined });
@@ -1189,9 +1189,9 @@ export function DELETE(request: NextRequest) {
 
 ```ts
 import type { NextRequest } from 'next/server';
-import { handleRm } from '../../../../lib/server/handlers.js';
-import { pathQuerySchema } from '../../../../lib/server/validation.js';
-import { validationResponse } from '../../../../lib/server/validation-response.js';
+import { handleRm } from '../../../../lib/server/handlers';
+import { pathQuerySchema } from '../../../../lib/server/validation';
+import { validationResponse } from '../../../../lib/server/validation-response';
 
 export function DELETE(request: NextRequest) {
   const parsed = pathQuerySchema.safeParse({ path: request.nextUrl.searchParams.get('path') ?? undefined });
@@ -1224,7 +1224,7 @@ git commit -m "feat(web): Route Handlers under /api/fs with zod validation"
 
 ```ts
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fsApi, FsApiError } from '../lib/api-client.js';
+import { fsApi, FsApiError } from '../lib/api-client';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -1260,7 +1260,7 @@ Expected: FAIL — module not found.
 `web/lib/api-client.ts`:
 
 ```ts
-import type { ApiErrorBody, Entry, FindResponse, LsResponse, OkResponse, ReadResponse } from './types.js';
+import type { ApiErrorBody, Entry, FindResponse, LsResponse, OkResponse, ReadResponse } from './types';
 
 /** Error thrown by the client on any non-2xx API response. Branch on `code`. */
 export class FsApiError extends Error {
@@ -1340,7 +1340,7 @@ Pure client-side helpers to derive breadcrumb segments and join paths. Kept sepa
 
 ```ts
 import { describe, expect, it } from 'vitest';
-import { breadcrumbs, joinPath, parentOf } from '../lib/path-display.js';
+import { breadcrumbs, joinPath, parentOf } from '../lib/path-display';
 
 describe('path-display', () => {
   it('breadcrumbs("/") -> [{name:"/",path:"/"}]', () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FileSystem } from '@core/file-system';
 import { InvalidPathError } from '@core/errors';
-import { parentAndLeaf } from '../../lib/server/path-ops.js';
+import { parentAndLeaf } from '../../lib/server/path-ops';
 
 describe('parentAndLeaf', () => {
   it('splits /a/b/c into parent dir /a/b and leaf c', () => {

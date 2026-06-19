@@ -8,7 +8,7 @@ import {
   RemoveRootError,
   NotAChildError,
 } from '@core/errors';
-import { toResponse } from '../../lib/server/error-response.js';
+import { toResponse } from '../../lib/server/error-response';
 
 async function read(res: Response) {
   return { status: res.status, body: (await res.json()) as { error: { code: string } } };

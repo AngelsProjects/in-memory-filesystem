@@ -62,8 +62,8 @@ export function Listing({
             role="option"
             aria-selected={false}
             tabIndex={0}
-            onKeyDown={(e) => onKeyDown(e, i, entry)}
-            onDoubleClick={() => activate(entry)}
+            onKeyDown={(e) => { onKeyDown(e, i, entry); }}
+            onDoubleClick={() => { activate(entry); }}
           >
             <span className={`icon ${entry.kind}`} aria-hidden="true">
               {entry.kind === 'dir' ? '▸' : '·'}
@@ -72,7 +72,7 @@ export function Listing({
               className="name"
               role="button"
               tabIndex={-1}
-              onClick={() => activate(entry)}
+              onClick={() => { activate(entry); }}
               title={entry.name}
             >
               {entry.name}
@@ -82,7 +82,7 @@ export function Listing({
               <button
                 type="button"
                 className="icon-btn"
-                onClick={() => onRename(entry)}
+                onClick={() => { onRename(entry); }}
                 aria-label={`Rename ${entry.name}`}
                 disabled={entry.kind === 'dir'}
                 title={entry.kind === 'dir' ? 'Rename supports files only' : 'Rename'}
@@ -92,7 +92,7 @@ export function Listing({
               <button
                 type="button"
                 className="icon-btn danger"
-                onClick={() => onDelete(entry)}
+                onClick={() => { onDelete(entry); }}
                 aria-label={`Delete ${entry.name}`}
               >
                 del

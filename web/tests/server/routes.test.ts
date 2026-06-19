@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
-import { POST as mkdir } from '../../app/api/fs/mkdir/route.js';
-import { POST as mv } from '../../app/api/fs/mv/route.js';
-import { GET as ls } from '../../app/api/fs/ls/route.js';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { resetFileSystem } from '../../lib/server/fs-singleton';
+import { POST as mkdir } from '../../app/api/fs/mkdir/route';
+import { POST as mv } from '../../app/api/fs/mv/route';
+import { GET as ls } from '../../app/api/fs/ls/route';
 
 function jsonReq(url: string, bodyObj: unknown): Request {
   return new Request(url, {
@@ -12,6 +13,10 @@ function jsonReq(url: string, bodyObj: unknown): Request {
 }
 
 describe('route wrappers', () => {
+  beforeEach(() => {
+    resetFileSystem();
+  });
+
   it('mkdir with missing path -> 400 VALIDATION', async () => {
     const res = await mkdir(jsonReq('http://x/api/fs/mkdir', {}));
     expect(res.status).toBe(400);
@@ -24,13 +29,19 @@ describe('route wrappers', () => {
     expect(res.status).toBe(400);
   });
 
-  it('ls with no ?path -> 400 VALIDATION', async () => {
-    const res = await ls(new Request('http://x/api/fs/ls'));
+  it('ls with no ?path -> 400 VALIDATION', () => {
+    const res = ls(new Request('http://x/api/fs/ls'));
     expect(res.status).toBe(400);
   });
 
-  it('ls with ?path=/school -> 200', async () => {
-    const res = await ls(new Request('http://x/api/fs/ls?path=/school'));
+  it('ls with ?path=/ -> 200 (root always exists)', () => {
+    const res = ls(new Request('http://x/api/fs/ls?path=/'));
+    expect(res.status).toBe(200);
+  });
+
+  it('ls with ?path=/mydir -> 200 after mkdir', async () => {
+    await mkdir(jsonReq('http://x/api/fs/mkdir', { path: '/mydir' }));
+    const res = ls(new Request('http://x/api/fs/ls?path=/mydir'));
     expect(res.status).toBe(200);
   });
 });

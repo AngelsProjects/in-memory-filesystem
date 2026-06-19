@@ -29,8 +29,8 @@
  * @module
  */
 
-import { NotADirectoryError } from './errors.js';
-import type { DirectoryNode, FileSystemNode } from './nodes.js';
+import { NotADirectoryError } from './errors';
+import type { DirectoryNode, FileSystemNode } from './nodes';
 
 /** Reserved path segments with special navigation meaning. */
 export const CURRENT_DIR = '.' as const;

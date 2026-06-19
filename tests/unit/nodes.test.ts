@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { DirectoryNode, FileNode } from '../../src/fs/nodes.js';
-import { NameCollisionError, NotFoundError } from '../../src/fs/errors.js';
-import { FixedClock } from '../support/fixed-clock.js';
+import { DirectoryNode, FileNode } from '../../src/fs/nodes';
+import { NameCollisionError, NotFoundError } from '../../src/fs/errors';
+import { FixedClock } from '../support/fixed-clock';
 
 describe('FileNode', () => {
   let clock: FixedClock;

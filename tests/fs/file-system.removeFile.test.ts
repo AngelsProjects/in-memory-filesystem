@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { FileSystem } from '../../src/fs/file-system.js';
-import { IsADirectoryError, NotFoundError } from '../../src/fs/errors.js';
+import { FileSystem } from '../../src/fs/file-system';
+import { IsADirectoryError, NotFoundError } from '../../src/fs/errors';
 
 describe('FileSystem.removeFile', () => {
   it('removes an existing file from its directory', () => {
@@ -12,12 +12,12 @@ describe('FileSystem.removeFile', () => {
 
   it('throws NotFoundError when the file is missing', () => {
     const fs = new FileSystem();
-    expect(() => fs.removeFile(fs.root, 'missing.txt')).toThrow(NotFoundError);
+    expect(() => { fs.removeFile(fs.root, 'missing.txt'); }).toThrow(NotFoundError);
   });
 
   it('throws IsADirectoryError when the target is a directory', () => {
     const fs = new FileSystem();
     fs.makeDirectory(fs.root, 'dir');
-    expect(() => fs.removeFile(fs.root, 'dir')).toThrow(IsADirectoryError);
+    expect(() => { fs.removeFile(fs.root, 'dir'); }).toThrow(IsADirectoryError);
   });
 });

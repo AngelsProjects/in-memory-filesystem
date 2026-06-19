@@ -41,8 +41,8 @@ export function Explorer() {
     optimisticEntries.filter((e) => !entries.includes(e)).map((e) => e.name),
   );
 
-  const showError = useCallback((message: string) => setError(message), []);
-  const closeFile = useCallback(() => setOpenFile(null), []);
+  const showError = useCallback((message: string) => { setError(message); }, []);
+  const closeFile = useCallback(() => { setOpenFile(null); }, []);
 
   const refresh = useCallback(
     async (target: string, clearError = false) => {
@@ -139,8 +139,8 @@ export function Explorer() {
         <Listing
           entries={optimisticEntries}
           optimisticNames={optimisticNames}
-          onOpenDir={(name) => navigate(joinPath(path, name))}
-          onOpenFile={(name) => setOpenFile(joinPath(path, name))}
+          onOpenDir={(name) => { navigate(joinPath(path, name)); }}
+          onOpenFile={(name) => { setOpenFile(joinPath(path, name)); }}
           onRename={rename}
           onDelete={remove}
         />
@@ -159,7 +159,7 @@ export function Explorer() {
               <ul>
                 {findResults.matches.map((m) => (
                   <li key={m}>
-                    <button type="button" onClick={() => openResult(m)}>
+                    <button type="button" onClick={() => { openResult(m); }}>
                       {m}
                     </button>
                   </li>
@@ -174,7 +174,7 @@ export function Explorer() {
         {error && (
           <div className="banner" role="alert">
             <span>⚠ {error}</span>
-            <button type="button" onClick={() => setError(null)} aria-label="Dismiss error">
+            <button type="button" onClick={() => { setError(null); }} aria-label="Dismiss error">
               ✕
             </button>
           </div>

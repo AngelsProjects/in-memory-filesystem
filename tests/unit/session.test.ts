@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { FileSystem } from '../../src/fs/file-system.js';
-import { Session } from '../../src/fs/session.js';
+import { FileSystem } from '../../src/fs/file-system';
+import { Session } from '../../src/fs/session';
 import {
   InvalidPathError,
   IsADirectoryError,
@@ -8,8 +8,8 @@ import {
   NotADirectoryError,
   NotFoundError,
   RemoveRootError,
-} from '../../src/fs/errors.js';
-import { FixedClock } from '../support/fixed-clock.js';
+} from '../../src/fs/errors';
+import { FixedClock } from '../support/fixed-clock';
 
 /** A fresh session over its own filesystem (the shell-facing surface). */
 function newSession(): Session {
@@ -51,17 +51,17 @@ describe('mkdir', () => {
   it('throws NameCollisionError on an existing name', () => {
     const s = newSession();
     s.mkdir('docs');
-    expect(() => s.mkdir('docs')).toThrow(NameCollisionError);
+    expect(() => { s.mkdir('docs'); }).toThrow(NameCollisionError);
   });
 
   it('collides against an existing file too', () => {
     const s = newSession();
     s.touch('docs');
-    expect(() => s.mkdir('docs')).toThrow(NameCollisionError);
+    expect(() => { s.mkdir('docs'); }).toThrow(NameCollisionError);
   });
 
   it.each(['', '/', '.', '..', 'a/b'])('throws InvalidPathError for %j', (name) => {
-    expect(() => newSession().mkdir(name)).toThrow(InvalidPathError);
+    expect(() => { newSession().mkdir(name); }).toThrow(InvalidPathError);
   });
 });
 
@@ -121,13 +121,13 @@ describe('cd', () => {
   });
 
   it('throws NotFoundError for a missing target', () => {
-    expect(() => newSession().cd('nope')).toThrow(NotFoundError);
+    expect(() => { newSession().cd('nope'); }).toThrow(NotFoundError);
   });
 
   it('throws NotADirectoryError when target is a file', () => {
     const s = newSession();
     s.touch('file');
-    expect(() => s.cd('file')).toThrow(NotADirectoryError);
+    expect(() => { s.cd('file'); }).toThrow(NotADirectoryError);
   });
 });
 
@@ -151,17 +151,17 @@ describe('rmdir', () => {
   });
 
   it('throws NotFoundError when the name is not a child', () => {
-    expect(() => newSession().rmdir('nope')).toThrow(NotFoundError);
+    expect(() => { newSession().rmdir('nope'); }).toThrow(NotFoundError);
   });
 
   it('throws NotADirectoryError when the child is a file', () => {
     const s = newSession();
     s.touch('file');
-    expect(() => s.rmdir('file')).toThrow(NotADirectoryError);
+    expect(() => { s.rmdir('file'); }).toThrow(NotADirectoryError);
   });
 
   it('throws RemoveRootError when targeting root', () => {
-    expect(() => newSession().rmdir('/')).toThrow(RemoveRootError);
+    expect(() => { newSession().rmdir('/'); }).toThrow(RemoveRootError);
   });
 });
 
@@ -176,11 +176,11 @@ describe('touch', () => {
   it('throws NameCollisionError on an existing name', () => {
     const s = newSession();
     s.touch('a.txt');
-    expect(() => s.touch('a.txt')).toThrow(NameCollisionError);
+    expect(() => { s.touch('a.txt'); }).toThrow(NameCollisionError);
   });
 
   it.each(['', '/', '.', '..', 'a/b'])('throws InvalidPathError for %j', (name) => {
-    expect(() => newSession().touch(name)).toThrow(InvalidPathError);
+    expect(() => { newSession().touch(name); }).toThrow(InvalidPathError);
   });
 });
 
@@ -201,23 +201,23 @@ describe('write / read', () => {
   });
 
   it('write throws NotFoundError when the file is missing', () => {
-    expect(() => newSession().write('nope', 'x')).toThrow(NotFoundError);
+    expect(() => { newSession().write('nope', 'x'); }).toThrow(NotFoundError);
   });
 
   it('write throws IsADirectoryError when target is a directory', () => {
     const s = newSession();
     s.mkdir('d');
-    expect(() => s.write('d', 'x')).toThrow(IsADirectoryError);
+    expect(() => { s.write('d', 'x'); }).toThrow(IsADirectoryError);
   });
 
   it('read throws NotFoundError when the file is missing', () => {
-    expect(() => newSession().read('nope')).toThrow(NotFoundError);
+    expect(() => { newSession().read('nope'); }).toThrow(NotFoundError);
   });
 
   it('read throws IsADirectoryError when target is a directory', () => {
     const s = newSession();
     s.mkdir('d');
-    expect(() => s.read('d')).toThrow(IsADirectoryError);
+    expect(() => { s.read('d'); }).toThrow(IsADirectoryError);
   });
 });
 
@@ -232,26 +232,26 @@ describe('mv', () => {
   });
 
   it('throws NotFoundError when source is missing', () => {
-    expect(() => newSession().mv('nope', 'x')).toThrow(NotFoundError);
+    expect(() => { newSession().mv('nope', 'x'); }).toThrow(NotFoundError);
   });
 
   it('throws NameCollisionError when destination exists', () => {
     const s = newSession();
     s.touch('a.txt');
     s.touch('b.txt');
-    expect(() => s.mv('a.txt', 'b.txt')).toThrow(NameCollisionError);
+    expect(() => { s.mv('a.txt', 'b.txt'); }).toThrow(NameCollisionError);
   });
 
   it('throws IsADirectoryError when source is a directory', () => {
     const s = newSession();
     s.mkdir('d');
-    expect(() => s.mv('d', 'e')).toThrow(IsADirectoryError);
+    expect(() => { s.mv('d', 'e'); }).toThrow(IsADirectoryError);
   });
 
   it.each(['', '/', '.', '..', 'a/b'])('throws InvalidPathError for destination %j', (dest) => {
     const s = newSession();
     s.touch('a.txt');
-    expect(() => s.mv('a.txt', dest)).toThrow(InvalidPathError);
+    expect(() => { s.mv('a.txt', dest); }).toThrow(InvalidPathError);
   });
 });
 
@@ -306,7 +306,7 @@ describe('mv — hardening', () => {
     const s = newSession();
     s.touch('a.txt');
     s.touch('b.txt');
-    expect(() => s.mv('a.txt', 'b.txt')).toThrow(NameCollisionError);
+    expect(() => { s.mv('a.txt', 'b.txt'); }).toThrow(NameCollisionError);
     // Both files must still exist — collision guard must fire before removal.
     expect(s.ls()).toContain('a.txt');
     expect(s.ls()).toContain('b.txt');
@@ -317,7 +317,7 @@ describe('mv — hardening', () => {
     // NameCollisionError is thrown before any mutation occurs.
     const s = newSession();
     s.touch('a.txt');
-    expect(() => s.mv('a.txt', 'a.txt')).toThrow(NameCollisionError);
+    expect(() => { s.mv('a.txt', 'a.txt'); }).toThrow(NameCollisionError);
     expect(s.ls()).toEqual(['a.txt']);
   });
 });
@@ -358,10 +358,10 @@ describe('performance', () => {
     const s = newSession();
     // Build a wide tree: 50 dirs at root, 20 files each = 1000 nodes.
     for (let i = 0; i < 50; i++) {
-      s.mkdir(`dir${i}`);
-      s.cd(`dir${i}`);
+      s.mkdir(`dir${String(i)}`);
+      s.cd(`dir${String(i)}`);
       for (let j = 0; j < 20; j++) {
-        s.touch(`file${j}.txt`);
+        s.touch(`file${String(j)}.txt`);
       }
       s.cd('..');
     }
