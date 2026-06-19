@@ -61,7 +61,11 @@ export function Explorer() {
   );
 
   // Reload listing whenever the path changes; also clear any prior error.
+  // `refresh` awaits the API before any setState, so this is data-fetching on a
+  // param change (allowed by React) — not a synchronous cascading render. The
+  // lint rule cannot see across the await, so we disable it for this line only.
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void refresh(path, true);
   }, [path, refresh]);
 

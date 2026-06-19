@@ -2,15 +2,17 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
+    // The root config lints the core (`src`, `tests`). The `web` package owns
+    // its own linting (`web/eslint.config.js`) because it needs the Next.js /
+    // React Hooks plugins; run it via `pnpm --filter web lint`. Ignore it here
+    // so the two rule sets never collide over the same files.
     ignores: [
       'node_modules',
       'coverage',
       'dist',
-      'web/.next',
+      'web',
       'eslint.config.js',
-      'web/eslint.config.js',
       'vitest.config.ts',
-      'web/vitest.config.ts',
     ],
   },
   ...tseslint.configs.strictTypeChecked,
@@ -31,19 +33,6 @@ export default tseslint.config(
           message: 'Named exports only — no default exports.',
         },
       ],
-    },
-  },
-  {
-    // Next.js, Playwright, and Vitest config files require default exports by framework convention.
-    files: [
-      'web/app/**/*.tsx',
-      'web/app/**/*.ts',
-      'web/next.config.ts',
-      'web/playwright.config.ts',
-      'web/e2e/global-setup.ts',
-    ],
-    rules: {
-      'no-restricted-syntax': 'off',
     },
   },
 );

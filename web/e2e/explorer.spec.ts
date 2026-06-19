@@ -66,7 +66,10 @@ test.describe('File Explorer E2E', () => {
     await page.goto('/');
     await page.request.post('/api/fs/reset');
     await page.reload();
-    await expect(page.locator('.listing')).toBeVisible({ timeout: 10_000 });
+    // Root is empty after reset, so the listing renders the "empty directory"
+    // placeholder — wait for the explorer shell, not `.listing` (which only
+    // exists when there is at least one entry).
+    await expect(page.locator('.shell')).toBeVisible({ timeout: 10_000 });
   });
 
   // -------------------------------------------------------------------------

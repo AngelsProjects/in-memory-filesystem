@@ -1,7 +1,18 @@
 import next from 'eslint-config-next';
+import tseslint from 'typescript-eslint';
 
-export default [
-  ...next(),
+const config = [
+  ...next,
+  {
+    // Mirror the core's strict bans (see ../eslint.config.js): no `any`, no
+    // non-null assertions. The web layer is held to the same type-safety bar.
+    files: ['**/*.ts', '**/*.tsx'],
+    plugins: { '@typescript-eslint': tseslint.plugin },
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'error',
+      '@typescript-eslint/no-non-null-assertion': 'error',
+    },
+  },
   {
     // Next.js pages/layouts, config files, and test runners require default exports.
     files: [
@@ -17,3 +28,5 @@ export default [
     },
   },
 ];
+
+export default config;

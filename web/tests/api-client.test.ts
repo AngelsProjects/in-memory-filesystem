@@ -8,10 +8,12 @@ function mockFetch(status: number, body: unknown) {
     'fetch',
     vi.fn(
       () =>
-        new Response(JSON.stringify(body), {
-          status,
-          headers: { 'content-type': 'application/json' },
-        }),
+        Promise.resolve(
+          new Response(JSON.stringify(body), {
+            status,
+            headers: { 'content-type': 'application/json' },
+          }),
+        ),
     ),
   );
 }
